@@ -6,10 +6,10 @@ export const instant = false;
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const session = await getSession();
-  if (session?.user) redirect("/tickets");
+  if (session?.user) redirect("/dashboard");
 
   const sp = await searchParams;
-  const next = typeof sp.next === "string" ? sp.next : "/tickets";
+  const next = typeof sp.next === "string" ? sp.next : "/dashboard";
   const linkError = sp.error === "link";
 
   return (

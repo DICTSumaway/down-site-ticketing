@@ -1,0 +1,217 @@
+import Link from "next/link";
+import { StatusBadge } from "@/components/StatusBadge";
+import { requireUser } from "@/lib/auth";
+import { loadMonthlyReport, type SiteRow } from "@/lib/reports/load";
+import { currentManilaMonth, monthLabel } from "@/lib/reports/monthly";
+import { createSupabaseServer } from "@/lib/supabase/server";
+import { MONTHLY_ALLOWANCE_MINUTES } from "@/lib/tickets/downtime";
+import { listTickets } from "@/lib/tickets/queries";
+import type { Ticket } from "@/lib/tickets/types";
+import { formatDuration, formatManila, minutesBetween } from "@/lib/time";
+
+export const instant = false;
+
+type Count = { label: string; count: number };
+
+function countBy(tickets: Ticket[], keyOf: (t: Ticket) => string): Count[] {
+  const m = new Map<string, number>();
+  for (const t of tickets) m.set(keyOf(t), (m.get(keyOf(t)) ?? 0) + 1);
+  return [...m.entries()].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+}
+
+/** One-series horizontal bars: a single hue, value written beside each bar (no colour-only meaning). */
+function Bars({ data, empty }: { data: Count[]; empty: string }) {
+  if (data.length === 0) return <p className="m-0 text-sm text-muted">{empty}</p>;
+  const max = Math.max(...data.map((d) => d.count));
+  return (
+    <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      {data.map((d) => (
+        <li key={d.label} className="grid grid-cols-[minmax(0,9rem)_1fr_2.5rem] items-center gap-3 text-sm" title={`${d.label}: ${d.count}`}>
+          <span className="truncate">{d.label}</span>
+          <span className="h-3 rounded-r-[4px] bg-soft">
+            <span className="block h-3 rounded-r-[4px] bg-navy" style={{ width: `${(d.count / max) * 100}%` }} />
+          </span>
+          <b className="text-right tabular-nums">{d.count}</b>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function allowanceStatus(r: SiteRow): { pill: string; text: string } {
+  if (r.netMinutes > MONTHLY_ALLOWANCE_MINUTES) return { pill: "p-bad", text: `▲ Over · ${r.band.credit_percent}% credit` };
+  return { pill: "p-warn", text: "● Near the 36 h allowance" };
+}
+
+export default async function DashboardPage() {
+  const user = await requireUser();
+  const supabase = await createSupabaseServer();
+  const month = currentManilaMonth();
+  const now = new Date();
+
+  const [active, report, pendingRes] = await Promise.all([
+    listTickets({ status: "active" }),
+    loadMonthlyReport(supabase, month),
+    supabase.from("closure_requests").select("ticket_id, submitted_at").eq("status", "pending"),
+  ]);
+  const submittedAt = new Map((pendingRes.data ?? []).map((p) => [p.ticket_id as string, p.submitted_at as string]));
+
+  const openUnack = active.filter((t) => t.status === "OPEN");
+  const pending = active.filter((t) => t.status === "PENDING_VERIFICATION");
+  const watch = report.rows.filter((r) => r.netMinutes >= 0.75 * MONTHLY_ALLOWANCE_MINUTES);
+  const over = watch.filter((r) => r.netMinutes > MONTHLY_ALLOWANCE_MINUTES);
+
+  const tiles = [
+    { label: "Active tickets", value: active.length, accent: "var(--color-navy)", href: "/tickets" },
+    { label: "Open, not acknowledged", value: openUnack.length, accent: "var(--color-bad)", href: "/tickets?status=OPEN" },
+    { label: "Pending DICT verification", value: pending.length, accent: "var(--color-violet)", href: "/tickets?status=PENDING_VERIFICATION" },
+    { label: "Sites over allowance", value: over.length, accent: "var(--color-bad)", href: "/reports" },
+    { label: "Sites near allowance", value: watch.length - over.length, accent: "#f2b705", href: "/reports" },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <div className="page-top">
+        <span className="badge">FPIAP · DICT REGION 3</span>
+        <h1>Dashboard</h1>
+        <p>
+          Live status of Free Wi-Fi outages{user.role === "provider" ? ` for ${user.providerName ?? "your company"}` : ""}.
+          Monthly figures are for {monthLabel(month)} so far.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3.5 md:grid-cols-5">
+        {tiles.map((t) => (
+          <Link key={t.label} href={t.href} className="tile" style={{ "--accent": t.accent } as React.CSSProperties}>
+            <div className="tile-label">{t.label}</div>
+            <div className="tile-value">{t.value}</div>
+          </Link>
+        ))}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="card">
+          <h2 className="card-title">Pending DICT verification</h2>
+          <div className="card-sub">Closure requests waiting for review, longest wait first. (Reminders arrive in Phase 5.)</div>
+          {pending.length === 0 ? (
+            <p className="m-0 text-sm text-muted">Nothing waiting.</p>
+          ) : (
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {pending
+                .map((t) => ({ t, since: submittedAt.get(t.id) ?? t.opened_at }))
+                .sort((a, b) => a.since.localeCompare(b.since))
+                .map(({ t, since }) => {
+                  const waited = minutesBetween(since, now);
+                  return (
+                    <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[9px] border border-l-4 border-line border-l-violet bg-white px-3 py-2">
+                      <span>
+                        <Link href={`/tickets/${t.id}`} className="link font-mono text-[13px]">
+                          {t.ticket_no}
+                        </Link>{" "}
+                        <span className="text-sm">{t.site.site_name}</span>
+                      </span>
+                      <span className={`pill ${waited > 24 * 60 ? "p-bad" : "p-mut"}`}>
+                        {waited > 24 * 60 ? "▲ " : ""}waiting {formatDuration(waited)}
+                      </span>
+                    </li>
+                  );
+                })}
+            </ul>
+          )}
+        </section>
+
+        <section className="card">
+          <h2 className="card-title">Sites near or over the monthly allowance</h2>
+          <div className="card-sub">
+            Net downtime this month ≥ 27 h (75% of the 36 h allowance). Over 36 h means a service credit.
+          </div>
+          {watch.length === 0 ? (
+            <p className="m-0 text-sm text-muted">No site is near the allowance this month.</p>
+          ) : (
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {watch.map((r) => {
+                const s = allowanceStatus(r);
+                return (
+                  <li key={r.site_id} className="flex flex-wrap items-center justify-between gap-2 rounded-[9px] border border-line bg-white px-3 py-2 text-sm">
+                    <span>
+                      <b className="font-display">{r.site_code}</b> {r.site_name} · {r.provider_code}
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <b className="tabular-nums">{formatDuration(r.netMinutes)}</b>
+                      <span className={`pill ${s.pill}`}>{s.text}</span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section className="card">
+          <h2 className="card-title">Active tickets by province</h2>
+          <div className="card-sub">Open, acknowledged, in progress or pending verification.</div>
+          <Bars data={countBy(active, (t) => t.site.province)} empty="No active tickets." />
+        </section>
+
+        {user.role !== "provider" && (
+          <section className="card">
+            <h2 className="card-title">Active tickets by provider</h2>
+            <div className="card-sub">Same tickets, grouped by provider.</div>
+            <Bars data={countBy(active, (t) => t.provider.name)} empty="No active tickets." />
+          </section>
+        )}
+
+        <section className="card lg:col-span-2">
+          <h2 className="card-title">Open and not yet acknowledged</h2>
+          <div className="card-sub">Oldest first. SPEC sends a reminder after 2 h without acknowledgement (Phase 5).</div>
+          {openUnack.length === 0 ? (
+            <p className="m-0 text-sm text-muted">Every open ticket has been acknowledged.</p>
+          ) : (
+            <div className="tbl-wrap">
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th>Ticket</th>
+                    <th>Site</th>
+                    <th>Provider</th>
+                    <th>Opened</th>
+                    <th>Waiting</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...openUnack]
+                    .sort((a, b) => a.opened_at.localeCompare(b.opened_at))
+                    .map((t) => {
+                      const waited = minutesBetween(t.opened_at, now);
+                      return (
+                        <tr key={t.id}>
+                          <td>
+                            <Link href={`/tickets/${t.id}`} className="link font-mono text-[13px]">
+                              {t.ticket_no}
+                            </Link>
+                          </td>
+                          <td>{t.site.site_name}</td>
+                          <td>{t.provider.short_code}</td>
+                          <td className="whitespace-nowrap">{formatManila(t.opened_at)}</td>
+                          <td>
+                            <span className={`pill ${waited > 120 ? "p-bad" : "p-mut"}`}>
+                              {waited > 120 ? "▲ " : ""}
+                              {formatDuration(waited)}
+                            </span>
+                          </td>
+                          <td>
+                            <StatusBadge status={t.status} />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

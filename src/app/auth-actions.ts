@@ -12,13 +12,13 @@ function text(formData: FormData, name: string): string {
 
 /** Only allow redirects inside this app (prevents being bounced to another website). */
 function safeNext(next: string): string {
-  return next.startsWith("/") && !next.startsWith("//") ? next : "/tickets";
+  return next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
 }
 
 export async function signInAction(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const email = text(formData, "email").toLowerCase();
   const password = (formData.get("password") as string | null) ?? "";
-  const next = safeNext(text(formData, "next") || "/tickets");
+  const next = safeNext(text(formData, "next") || "/dashboard");
 
   if (!email || !password) return { error: "Enter your email and password." };
 
