@@ -4,6 +4,7 @@ import { AttachmentList } from "@/components/AttachmentList";
 import { Elapsed } from "@/components/Elapsed";
 import { STATUS_ACCENT, StatusBadge } from "@/components/StatusBadge";
 import { requireUser } from "@/lib/auth";
+import { recipientList } from "@/lib/sla";
 import { allowanceColor, computeDowntime, MONTHLY_ALLOWANCE_MINUTES } from "@/lib/tickets/downtime";
 import {
   getAttachments,
@@ -52,9 +53,9 @@ const EVENT_TITLES: Record<string, string> = {
   exclusion_requested: "Exclusion requested",
   exclusion_approved: "Exclusion approved",
   exclusion_rejected: "Exclusion rejected",
-  escalated: "Escalated",
-  followup_sent: "Follow-up sent",
-  verification_overdue: "Verification overdue",
+  escalated: "Escalated (SLA scheduler)",
+  followup_sent: "Follow-up / reminder (SLA scheduler)",
+  verification_overdue: "DICT verification overdue",
   cancelled: "Ticket cancelled",
 };
 
@@ -113,6 +114,18 @@ function EventItem({ e }: { e: TicketEvent }) {
         {actor}
       </div>
       {e.remarks && <p className="mt-1.5 mb-0 rounded-md bg-soft px-2.5 py-1.5 text-sm whitespace-pre-wrap">{e.remarks}</p>}
+      {Array.isArray(e.metadata?.to) && (
+        <p className="mt-1 mb-0 text-xs text-muted">
+          Email to: <b className="text-ink">{recipientList(e.metadata.to)}</b>
+          {Array.isArray(e.metadata.cc) && (e.metadata.cc as unknown[]).length > 0 && (
+            <>
+              {" "}
+              · CC: <b className="text-ink">{recipientList(e.metadata.cc)}</b>
+            </>
+          )}
+          {typeof e.metadata.email === "string" && ` · ${e.metadata.email}`}
+        </p>
+      )}
     </li>
   );
 }
@@ -270,7 +283,10 @@ export default async function TicketDetailPage({ params, searchParams }: PagePro
         <div className="flex flex-wrap items-center gap-2">
           <span className="badge">FPIAP · DICT REGION 3</span>
           <StatusBadge status={ticket.status} />
-          <span className="pill p-mut">Level L{ticket.current_level}</span>
+          <span className={`pill ${ticket.current_level >= 3 ? "p-bad" : ticket.current_level === 2 ? "p-warn" : "p-mut"}`}>
+            Level L{ticket.current_level}
+          </span>
+          {ticket.sla_breached && <span className="pill p-bad">▲ SLA breached this month</span>}
         </div>
         <h1 className="font-mono">{ticket.ticket_no}</h1>
         <p>

@@ -15,6 +15,7 @@ export async function NavArea() {
     if (canOpenTickets(user.role)) items.push({ href: "/tickets/new", label: "New ticket" });
     items.push({ href: "/reports", label: "Reports" });
     if (canManageUsers(user.role)) items.push({ href: "/admin/users", label: "Users" });
+    if (canManageUsers(user.role)) items.push({ href: "/admin/settings", label: "Settings" });
   }
 
   return (

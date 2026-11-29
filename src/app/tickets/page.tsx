@@ -23,6 +23,8 @@ export default async function TicketsPage({ searchParams }: PageProps<"/tickets"
     providerId: one(sp.provider),
     province: one(sp.province),
     q: one(sp.q),
+    level: one(sp.level),
+    breached: one(sp.breached),
   };
 
   const [tickets, providers, provinces, counts] = await Promise.all([
@@ -42,6 +44,8 @@ export default async function TicketsPage({ searchParams }: PageProps<"/tickets"
     if (filters.providerId) p.set("provider", filters.providerId);
     if (filters.province) p.set("province", filters.province);
     if (filters.q) p.set("q", filters.q);
+    if (filters.level) p.set("level", filters.level);
+    if (filters.breached) p.set("breached", filters.breached);
     return `/tickets?${p.toString()}`;
   };
 
@@ -126,6 +130,22 @@ export default async function TicketsPage({ searchParams }: PageProps<"/tickets"
             ))}
           </select>
         </label>
+        <label className="field">
+          <span className="field-label">Level</span>
+          <select name="level" defaultValue={filters.level ?? ""} className="input">
+            <option value="">All levels</option>
+            <option value="1">L1</option>
+            <option value="2">L2</option>
+            <option value="3">L3</option>
+          </select>
+        </label>
+        <label className="field">
+          <span className="field-label">SLA</span>
+          <select name="breached" defaultValue={filters.breached ?? ""} className="input">
+            <option value="">All</option>
+            <option value="1">Breached only</option>
+          </select>
+        </label>
         <label className="field grow-[2]">
           <span className="field-label">Search</span>
           <input name="q" defaultValue={filters.q ?? ""} placeholder="Ticket no, site code or name" className="input" />
@@ -196,7 +216,11 @@ export default async function TicketsPage({ searchParams }: PageProps<"/tickets"
                     <td title={t.provider.name}>{t.provider.short_code}</td>
                     <td>{ISSUE_CATEGORY_LABELS[t.issue_category]}</td>
                     <td>
-                      <StatusBadge status={t.status} />
+                      <div className="flex flex-wrap items-center gap-1">
+                        <StatusBadge status={t.status} />
+                        <span className={`pill ${t.current_level >= 3 ? "p-bad" : t.current_level === 2 ? "p-warn" : "p-mut"}`}>L{t.current_level}</span>
+                        {t.sla_breached && <span className="pill p-bad" title="Site over the 36 h monthly allowance">▲ Breached</span>}
+                      </div>
                     </td>
                     <td className="whitespace-nowrap">{formatManila(t.down_since)}</td>
                     <td className="whitespace-nowrap">

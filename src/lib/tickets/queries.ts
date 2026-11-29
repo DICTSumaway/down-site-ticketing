@@ -22,6 +22,10 @@ export type TicketFilters = {
   providerId?: string;
   province?: string;
   q?: string;
+  /** "1" | "2" | "3" */
+  level?: string;
+  /** "1" = only tickets flagged SLA breached */
+  breached?: string;
 };
 
 /** Characters that have meaning in Supabase filter strings; removed from search text. */
@@ -42,6 +46,8 @@ export async function listTickets(filters: TicketFilters): Promise<Ticket[]> {
   }
   if (filters.providerId && isUuid(filters.providerId)) query = query.eq("provider_id", filters.providerId);
   if (filters.province) query = query.eq("site.province", filters.province);
+  if (filters.level && ["1", "2", "3"].includes(filters.level)) query = query.eq("current_level", Number(filters.level));
+  if (filters.breached === "1") query = query.eq("sla_breached", true);
 
   const q = filters.q ? cleanSearch(filters.q) : "";
   if (q) {
