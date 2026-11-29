@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { Poppins, Roboto, Roboto_Mono } from "next/font/google";
 import { getLogos, Logo } from "@/components/HeaderLogos";
 import { ManilaClock } from "@/components/ManilaClock";
-import { MenuBar } from "@/components/MenuBar";
+import { NavArea, NavAreaFallback } from "@/components/NavArea";
 import "./globals.css";
 
 const poppins = Poppins({ variable: "--font-poppins", subsets: ["latin"], weight: ["500", "600", "700", "800"] });
@@ -40,14 +41,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             {rightLogo && <Logo src={rightLogo.src} alt={rightLogo.alt} />}
           </div>
         </header>
-        <MenuBar />
+        <Suspense fallback={<NavAreaFallback />}>
+          <NavArea />
+        </Suspense>
         <div className="border-b border-[#f1d868] bg-[#fff8d6] px-4 py-1.5 text-center text-xs font-medium text-[#6b5400]">
-          Development build (Phase 1): no login yet, test data only. All times shown in Manila time.
+          Development build: test data only. All times shown in Manila time.
         </div>
         <main className="mx-auto w-full max-w-[1320px] flex-1 px-6 pt-6 pb-4">{children}</main>
         <footer className="mt-8 bg-navy text-[#c9d6e6]">
           <div className="mx-auto flex max-w-[1320px] flex-wrap justify-between gap-2.5 px-6 py-4 text-[13px]">
-            <span>©2026 DICT Region 3 · Down-Site Ticketing (Phase 1 build)</span>
+            <span>©2026 DICT Region 3 · Down-Site Ticketing (development build)</span>
             <span>Technical Operations Division · FPIAP</span>
           </div>
         </footer>

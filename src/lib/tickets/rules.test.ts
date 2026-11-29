@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { STATUSES, availableActions, canTransition, isActive, reasonRequired, type TicketStatus } from "./rules";
+import {
+  ROLES,
+  STATUSES,
+  actionsForRole,
+  availableActions,
+  canComment,
+  canManageUsers,
+  canOpenTickets,
+  canTransition,
+  isActive,
+  reasonRequired,
+  type Role,
+  type TicketStatus,
+} from "./rules";
 
 // Every allowed move in SPEC.md Section 2. Anything not in this list must be refused.
 const ALLOWED: [TicketStatus, TicketStatus][] = [
@@ -59,5 +72,39 @@ describe("ticket lifecycle", () => {
     }
     expect(reasonRequired("OPEN", "ACKNOWLEDGED")).toBe(false);
     expect(reasonRequired("PENDING_VERIFICATION", "CLOSED")).toBe(false);
+  });
+});
+
+describe("role permissions (same rules the database enforces)", () => {
+  const keys = (status: TicketStatus, role: Role) => actionsForRole(status, role).map((a) => a.key);
+
+  it("DICT admin and engineer get every allowed button", () => {
+    for (const role of ["dict_admin", "dict_engineer"] as const) {
+      expect(keys("PENDING_VERIFICATION", role)).toEqual(["approve", "reject", "cancel"]);
+      expect(keys("OPEN", role)).toEqual(["acknowledge", "cancel"]);
+    }
+  });
+
+  it("provider can acknowledge, start work and request closure, but never approve, reject or cancel", () => {
+    expect(keys("OPEN", "provider")).toEqual(["acknowledge"]);
+    expect(keys("ACKNOWLEDGED", "provider")).toEqual(["start_work"]);
+    expect(keys("IN_PROGRESS", "provider")).toEqual(["request_closure"]);
+    expect(keys("PENDING_VERIFICATION", "provider")).toEqual([]);
+    for (const s of STATUSES) {
+      expect(keys(s, "provider")).not.toContain("approve");
+      expect(keys(s, "provider")).not.toContain("reject");
+      expect(keys(s, "provider")).not.toContain("cancel");
+    }
+  });
+
+  it("viewer is read-only", () => {
+    for (const s of STATUSES) expect(keys(s, "viewer")).toEqual([]);
+    expect(canComment("viewer")).toBe(false);
+  });
+
+  it("only DICT admin/engineer open tickets; only admin manages users", () => {
+    expect(ROLES.filter(canOpenTickets)).toEqual(["dict_admin", "dict_engineer"]);
+    expect(ROLES.filter(canManageUsers)).toEqual(["dict_admin"]);
+    expect(ROLES.filter(canComment)).toEqual(["dict_admin", "dict_engineer", "provider"]);
   });
 });

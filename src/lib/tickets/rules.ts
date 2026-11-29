@@ -80,6 +80,39 @@ export function reasonRequired(from: TicketStatus, to: TicketStatus): boolean {
   return availableActions(from).some((a) => a.to === to && a.reasonRequired);
 }
 
+// ---------------------------------------------------------------------------
+// Roles (SPEC.md Section 1). The database functions enforce the same rules.
+// ---------------------------------------------------------------------------
+export const ROLES = ["dict_admin", "dict_engineer", "provider", "viewer"] as const;
+export type Role = (typeof ROLES)[number];
+
+/** Status buttons a provider may use (on their own company's tickets only). */
+const PROVIDER_ACTIONS: TicketAction["key"][] = ["acknowledge", "start_work", "request_closure"];
+
+/** Buttons this role may use on a ticket in this status. */
+export function actionsForRole(status: TicketStatus, role: Role): TicketAction[] {
+  const all = availableActions(status);
+  if (role === "dict_admin" || role === "dict_engineer") return all;
+  if (role === "provider") return all.filter((a) => PROVIDER_ACTIONS.includes(a.key));
+  return []; // viewer: read-only
+}
+
+export function canOpenTickets(role: Role): boolean {
+  return role === "dict_admin" || role === "dict_engineer";
+}
+
+export function canComment(role: Role): boolean {
+  return role !== "viewer";
+}
+
+export function canManageUsers(role: Role): boolean {
+  return role === "dict_admin";
+}
+
+export function isRole(value: unknown): value is Role {
+  return typeof value === "string" && (ROLES as readonly string[]).includes(value);
+}
+
 export function isActive(status: TicketStatus): boolean {
   return status !== "CLOSED" && status !== "CANCELLED";
 }

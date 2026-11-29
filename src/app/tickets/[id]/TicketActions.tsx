@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { changeStatusAction, type ActionState } from "../actions";
-import { availableActions, type TicketAction, type TicketStatus } from "@/lib/tickets/rules";
+import { actionsForRole, type Role, type TicketAction, type TicketStatus } from "@/lib/tickets/rules";
 
 const STYLE: Record<TicketAction["key"], string> = {
   acknowledge: "btn-primary",
@@ -18,15 +18,22 @@ const STYLE: Record<TicketAction["key"], string> = {
  * "Cancel ticket" sits apart from the workflow buttons so it is not clicked by mistake.
  * The parent renders this with key={status}, so it resets after every successful change.
  */
-export function TicketActions({ ticketId, status }: { ticketId: string; status: TicketStatus }) {
+export function TicketActions({ ticketId, status, role }: { ticketId: string; status: TicketStatus; role: Role }) {
   const [state, formAction, pending] = useActionState<ActionState, FormData>(changeStatusAction, {});
   const [chosen, setChosen] = useState<TicketAction | null>(null);
-  const actions = availableActions(status);
+  // Only the buttons this role may use; the database checks the same rule again.
+  const actions = actionsForRole(status, role);
   const workflow = actions.filter((a) => a.key !== "cancel");
   const cancel = actions.find((a) => a.key === "cancel");
 
   if (actions.length === 0) {
-    return <p className="m-0 text-sm text-muted">No further actions: this ticket is final.</p>;
+    const why =
+      status === "CLOSED" || status === "CANCELLED"
+        ? "No further actions: this ticket is final."
+        : role === "viewer"
+          ? "Your role is read-only."
+          : "Waiting for DICT verification.";
+    return <p className="m-0 text-sm text-muted">{why}</p>;
   }
 
   const ring = (a: TicketAction) => (chosen?.key === a.key ? "ring-2 ring-gold ring-offset-2" : "");

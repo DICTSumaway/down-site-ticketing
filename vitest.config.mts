@@ -7,5 +7,7 @@ export default defineConfig({
   },
   test: {
     include: ["src/**/*.test.ts"],
+    // Tests that talk to the real database run separately: npm run test:rls
+    exclude: ["src/**/*.integration.test.ts", "node_modules/**"],
   },
 });

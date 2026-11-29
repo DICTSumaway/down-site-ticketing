@@ -1,4 +1,5 @@
-import { listActiveSites } from "@/lib/tickets/queries";
+import { requireRole } from "@/lib/auth";
+import { listActiveSites, listEngineers } from "@/lib/tickets/queries";
 import { toManilaInputValue } from "@/lib/time";
 import { NewTicketForm } from "./NewTicketForm";
 
@@ -6,7 +7,8 @@ import { NewTicketForm } from "./NewTicketForm";
 export const instant = false;
 
 export default async function NewTicketPage() {
-  const sites = await listActiveSites();
+  const user = await requireRole(["dict_admin", "dict_engineer"]);
+  const [sites, engineers] = await Promise.all([listActiveSites(), listEngineers()]);
   const nowInput = toManilaInputValue(new Date());
 
   return (
@@ -16,7 +18,7 @@ export default async function NewTicketPage() {
         <h1>New ticket</h1>
         <p>Report a Free Wi-Fi site that is down. Provider and contract come from the site.</p>
       </div>
-      <NewTicketForm sites={sites} defaultDownSince={nowInput} />
+      <NewTicketForm sites={sites} engineers={engineers} defaultEngineerId={user.id} defaultDownSince={nowInput} />
     </div>
   );
 }

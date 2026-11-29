@@ -1,15 +1,18 @@
 import "server-only";
-import { connection } from "next/server";
-import { getSupabase } from "@/lib/supabase/server";
+import { createSupabaseServer } from "@/lib/supabase/server";
 import { isStatus, type TicketStatus } from "./rules";
-import type { Provider, Site, Ticket, TicketEvent } from "./types";
+import type { Engineer, Provider, Site, Ticket, TicketEvent } from "./types";
+
+// Every query here runs AS THE SIGNED-IN USER, so Row-Level Security decides what comes back.
+// A provider user automatically gets only their own company's rows; no extra filtering is needed here.
 
 const TICKET_SELECT = `
   id, ticket_no, status, issue_category, description, down_since, opened_at,
-  acknowledged_at, current_level, sla_breached, closed_at, cancelled_reason,
+  acknowledged_at, current_level, sla_breached, closed_at, cancelled_reason, provider_id,
   site:sites!inner ( id, site_code, site_name, province, municipality, barangay, site_type ),
   provider:providers ( id, name, short_code ),
-  contract:contracts ( id, name, program, restoration_sla_hours )
+  contract:contracts ( id, name, program, restoration_sla_hours ),
+  assigned:profiles!tickets_assigned_engineer_id_fkey ( id, full_name )
 `;
 
 export type TicketFilters = {
@@ -26,8 +29,7 @@ function cleanSearch(q: string): string {
 }
 
 export async function listTickets(filters: TicketFilters): Promise<Ticket[]> {
-  await connection(); // always fetch fresh data on each request
-  const supabase = getSupabase();
+  const supabase = await createSupabaseServer();
 
   let query = supabase.from("tickets").select(TICKET_SELECT).order("opened_at", { ascending: false }).limit(500);
 
@@ -37,7 +39,7 @@ export async function listTickets(filters: TicketFilters): Promise<Ticket[]> {
   } else if (isStatus(status)) {
     query = query.eq("status", status);
   }
-  if (filters.providerId) query = query.eq("provider_id", filters.providerId);
+  if (filters.providerId && isUuid(filters.providerId)) query = query.eq("provider_id", filters.providerId);
   if (filters.province) query = query.eq("site.province", filters.province);
 
   const q = filters.q ? cleanSearch(filters.q) : "";
@@ -61,16 +63,16 @@ export async function listTickets(filters: TicketFilters): Promise<Ticket[]> {
 }
 
 export async function getTicket(id: string): Promise<Ticket | null> {
-  await connection();
   if (!isUuid(id)) return null;
-  const { data, error } = await getSupabase().from("tickets").select(TICKET_SELECT).eq("id", id).maybeSingle();
+  const supabase = await createSupabaseServer();
+  const { data, error } = await supabase.from("tickets").select(TICKET_SELECT).eq("id", id).maybeSingle();
   if (error) throw new Error(error.message);
   return data as unknown as Ticket | null;
 }
 
 export async function getTicketEvents(ticketId: string): Promise<TicketEvent[]> {
-  await connection();
-  const { data, error } = await getSupabase()
+  const supabase = await createSupabaseServer();
+  const { data, error } = await supabase
     .from("ticket_events")
     .select("id, event_type, from_status, to_status, remarks, metadata, created_at")
     .eq("ticket_id", ticketId)
@@ -81,8 +83,7 @@ export async function getTicketEvents(ticketId: string): Promise<TicketEvent[]> 
 }
 
 export async function listActiveSites(): Promise<(Site & { open_ticket_no: string | null })[]> {
-  await connection();
-  const supabase = getSupabase();
+  const supabase = await createSupabaseServer();
   const [sitesRes, openRes] = await Promise.all([
     supabase
       .from("sites")
@@ -105,10 +106,10 @@ export async function listActiveSites(): Promise<(Site & { open_ticket_no: strin
   }));
 }
 
-/** Number of tickets in each status (all time). */
+/** Number of tickets in each status (all time) that this user can see. */
 export async function countByStatus(): Promise<Record<TicketStatus, number>> {
-  await connection();
-  const { data, error } = await getSupabase().from("tickets").select("status");
+  const supabase = await createSupabaseServer();
+  const { data, error } = await supabase.from("tickets").select("status");
   if (error) throw new Error(error.message);
   const counts = { OPEN: 0, ACKNOWLEDGED: 0, IN_PROGRESS: 0, PENDING_VERIFICATION: 0, CLOSED: 0, CANCELLED: 0 };
   for (const row of data ?? []) {
@@ -118,17 +119,30 @@ export async function countByStatus(): Promise<Record<TicketStatus, number>> {
 }
 
 export async function listProviders(): Promise<Provider[]> {
-  await connection();
-  const { data, error } = await getSupabase().from("providers").select("id, name, short_code").order("name");
+  const supabase = await createSupabaseServer();
+  const { data, error } = await supabase.from("providers").select("id, name, short_code").order("name");
   if (error) throw new Error(error.message);
   return data ?? [];
 }
 
 export async function listProvinces(): Promise<string[]> {
-  await connection();
-  const { data, error } = await getSupabase().from("sites").select("province");
+  const supabase = await createSupabaseServer();
+  const { data, error } = await supabase.from("sites").select("province");
   if (error) throw new Error(error.message);
   return [...new Set((data ?? []).map((r) => r.province as string))].sort();
+}
+
+/** Active DICT admins and engineers, for the "Assigned engineer" dropdown. */
+export async function listEngineers(): Promise<Engineer[]> {
+  const supabase = await createSupabaseServer();
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id, full_name")
+    .in("role", ["dict_admin", "dict_engineer"])
+    .eq("active", true)
+    .order("full_name");
+  if (error) throw new Error(error.message);
+  return data ?? [];
 }
 
 export function isUuid(value: string): boolean {

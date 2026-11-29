@@ -3,7 +3,7 @@
 import { useActionState, useMemo, useState } from "react";
 import { createTicketAction, type ActionState } from "../actions";
 import { ISSUE_CATEGORIES, ISSUE_CATEGORY_LABELS } from "@/lib/tickets/rules";
-import type { Site } from "@/lib/tickets/types";
+import type { Engineer, Site } from "@/lib/tickets/types";
 
 type SiteOption = Site & { open_ticket_no: string | null };
 
@@ -11,7 +11,20 @@ function Required() {
   return <span className="text-bad"> *</span>;
 }
 
-export function NewTicketForm({ sites, defaultDownSince }: { sites: SiteOption[]; defaultDownSince: string }) {
+export function NewTicketForm({
+  sites,
+  engineers,
+  defaultEngineerId,
+  defaultDownSince,
+}: {
+  sites: SiteOption[];
+  engineers: Engineer[];
+  defaultEngineerId: string;
+  defaultDownSince: string;
+}) {
+  const [engineerId, setEngineerId] = useState(
+    engineers.some((e) => e.id === defaultEngineerId) ? defaultEngineerId : "",
+  );
   const [state, formAction, pending] = useActionState<ActionState, FormData>(createTicketAction, {});
   const [search, setSearch] = useState("");
   const [siteId, setSiteId] = useState("");
@@ -146,7 +159,22 @@ export function NewTicketForm({ sites, defaultDownSince }: { sites: SiteOption[]
             className="input"
           />
         </label>
-        <p className="mt-2 text-xs text-muted">Assigned engineer: available after login is added (Phase 2).</p>
+        <label className="mt-4 flex flex-col gap-1 sm:max-w-sm">
+          <span className="field-label">Assigned engineer</span>
+          <select
+            name="assigned_engineer_id"
+            value={engineerId}
+            onChange={(e) => setEngineerId(e.target.value)}
+            className="input"
+          >
+            <option value="">— None yet —</option>
+            {engineers.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.full_name}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       {state.error && (

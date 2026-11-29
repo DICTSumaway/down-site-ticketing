@@ -1,32 +1,40 @@
 import "server-only";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { cookies } from "next/headers";
+import { createServerClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
-/**
- * Server-side Supabase client using the SECRET key.
- * "server-only" makes the build fail if this file is ever imported into browser code,
- * so the key can never leak to the browser.
- *
- * Phase 1 only: there is no login yet, so the server acts on behalf of a dev user.
- * Phase 2 replaces this with per-user clients so Row-Level Security applies.
- */
-let client: SupabaseClient | null = null;
-
-export function getSupabase(): SupabaseClient {
-  if (client) return client;
-
-  const url = process.env.SUPABASE_URL;
-  const secretKey = process.env.SUPABASE_SECRET_KEY;
-  if (!url || !secretKey) {
+export function publicEnv() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) {
     throw new Error(
-      "Missing SUPABASE_URL or SUPABASE_SECRET_KEY. Fill them in .env.local and restart `npm run dev`.",
+      "Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local. Restart `npm run dev` after adding them.",
     );
   }
-
-  client = createClient(url, secretKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  return client;
+  return { url, key };
 }
 
-/** Shown in the timeline as the person who did the action, until login exists (Phase 2). */
-export const DEV_ACTOR_LABEL = "Dev user (no login yet)";
+/**
+ * Per-request Supabase client acting AS THE SIGNED-IN USER (session from cookies).
+ * Row-Level Security applies to every query made with it.
+ */
+export async function createSupabaseServer(): Promise<SupabaseClient> {
+  const { url, key } = publicEnv();
+  const cookieStore = await cookies();
+
+  return createServerClient(url, key, {
+    cookies: {
+      getAll() {
+        return cookieStore.getAll();
+      },
+      setAll(cookiesToSet) {
+        // Server Components cannot set cookies; the proxy refreshes the session instead.
+        try {
+          cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
+        } catch {
+          /* called from a Server Component: safe to ignore */
+        }
+      },
+    },
+  });
+}

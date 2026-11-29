@@ -28,10 +28,15 @@ export type Ticket = {
   sla_breached: boolean;
   closed_at: string | null;
   cancelled_reason: string | null;
+  provider_id: string;
   site: Site;
   provider: Provider;
   contract: Contract | null;
+  /** null if none assigned, or if the viewer may not see DICT profiles (provider users). */
+  assigned: Engineer | null;
 };
+
+export type Engineer = { id: string; full_name: string };
 
 export type TicketEvent = {
   id: number;

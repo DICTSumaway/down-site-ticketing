@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Elapsed } from "@/components/Elapsed";
 import { STATUS_ACCENT, StatusBadge } from "@/components/StatusBadge";
 import { countByStatus, listProviders, listProvinces, listTickets } from "@/lib/tickets/queries";
-import { ISSUE_CATEGORY_LABELS, STATUSES, STATUS_LABELS } from "@/lib/tickets/rules";
+import { requireUser } from "@/lib/auth";
+import { ISSUE_CATEGORY_LABELS, STATUSES, STATUS_LABELS, canOpenTickets } from "@/lib/tickets/rules";
 import { SLA_DOT, slaColor } from "@/lib/tickets/sla";
 import { formatManila } from "@/lib/time";
 
@@ -14,6 +15,8 @@ function one(v: string | string[] | undefined): string | undefined {
 }
 
 export default async function TicketsPage({ searchParams }: PageProps<"/tickets">) {
+  const user = await requireUser();
+  const isProvider = user.role === "provider";
   const sp = await searchParams;
   const filters = {
     status: one(sp.status) ?? "active",
@@ -52,12 +55,23 @@ export default async function TicketsPage({ searchParams }: PageProps<"/tickets"
         <div>
           <span className="badge">FPIAP · DICT REGION 3</span>
           <h1>Down-site tickets</h1>
-          <p>Free Wi-Fi site outages from report to verified restoration.</p>
+          <p>
+            {isProvider
+              ? `Outages at ${user.providerName ?? "your company"}'s sites, from report to verified restoration.`
+              : "Free Wi-Fi site outages from report to verified restoration."}
+          </p>
         </div>
-        <Link href="/tickets/new" className="btn btn-primary">
-          + New ticket
-        </Link>
+        {canOpenTickets(user.role) && (
+          <Link href="/tickets/new" className="btn btn-primary">
+            + New ticket
+          </Link>
+        )}
       </div>
+      {sp.welcome === "1" && (
+        <p className="m-0 rounded-lg border-l-4 border-ok bg-ok/10 px-4 py-2.5 text-sm">
+          Password saved. Welcome, <b>{user.fullName}</b>.
+        </p>
+      )}
 
       <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 lg:grid-cols-7">
         {tiles.map((t) => (
@@ -87,17 +101,19 @@ export default async function TicketsPage({ searchParams }: PageProps<"/tickets"
             ))}
           </select>
         </label>
-        <label className="field">
-          <span className="field-label">Provider</span>
-          <select name="provider" defaultValue={filters.providerId ?? ""} className="input">
-            <option value="">All providers</option>
-            {providers.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {!isProvider && (
+          <label className="field">
+            <span className="field-label">Provider</span>
+            <select name="provider" defaultValue={filters.providerId ?? ""} className="input">
+              <option value="">All providers</option>
+              {providers.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="field">
           <span className="field-label">Province</span>
           <select name="province" defaultValue={filters.province ?? ""} className="input">

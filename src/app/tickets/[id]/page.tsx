@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { Elapsed } from "@/components/Elapsed";
 import { STATUS_ACCENT, StatusBadge } from "@/components/StatusBadge";
 import { getTicket, getTicketEvents } from "@/lib/tickets/queries";
-import { ISSUE_CATEGORY_LABELS, STATUS_LABELS, type TicketStatus } from "@/lib/tickets/rules";
+import { requireUser } from "@/lib/auth";
+import { ISSUE_CATEGORY_LABELS, STATUS_LABELS, canComment, type TicketStatus } from "@/lib/tickets/rules";
 import { SLA_DOT, slaColor, slaDueAt } from "@/lib/tickets/sla";
 import type { TicketEvent } from "@/lib/tickets/types";
 import { formatManila } from "@/lib/time";
@@ -86,7 +87,9 @@ function EventItem({ e }: { e: TicketEvent }) {
 }
 
 export default async function TicketDetailPage({ params }: PageProps<"/tickets/[id]">) {
+  const user = await requireUser();
   const { id } = await params;
+  // Row-Level Security returns nothing for another company's ticket, so providers get "not found".
   const ticket = await getTicket(id);
   if (!ticket) notFound();
   const events = await getTicketEvents(ticket.id);
@@ -154,6 +157,9 @@ export default async function TicketDetailPage({ params }: PageProps<"/tickets/[
             </Detail>
             <Detail label="Issue">{ISSUE_CATEGORY_LABELS[ticket.issue_category]}</Detail>
             <Detail label="Site type">{site.site_type ?? "—"}</Detail>
+            {user.role !== "provider" && (
+              <Detail label="Assigned engineer">{ticket.assigned?.full_name ?? "—"}</Detail>
+            )}
             <Detail label="Opened">{formatManila(ticket.opened_at)}</Detail>
             {ticket.cancelled_reason && <Detail label="Cancel reason">{ticket.cancelled_reason}</Detail>}
           </dl>
@@ -168,10 +174,9 @@ export default async function TicketDetailPage({ params }: PageProps<"/tickets/[
         <section className="card">
           <h2 className="card-title">Actions</h2>
           <div className="card-sub">Only the next allowed steps are shown.</div>
-          <TicketActions key={ticket.status} ticketId={ticket.id} status={ticket.status} />
+          <TicketActions key={ticket.status} ticketId={ticket.id} status={ticket.status} role={user.role} />
           <p className="mt-4 mb-0 text-xs text-muted">
-            Phase 1: everyone sees every button. Role-based buttons come with login in Phase 2; the closure form with
-            restoration time and photos comes in Phase 3.
+            The closure form with restoration time and photos comes in Phase 3.
           </p>
         </section>
       </div>
@@ -184,9 +189,11 @@ export default async function TicketDetailPage({ params }: PageProps<"/tickets/[
             <EventItem key={e.id} e={e} />
           ))}
         </ol>
-        <div className="mt-4 border-t border-line pt-4">
-          <CommentForm ticketId={ticket.id} />
-        </div>
+        {canComment(user.role) && (
+          <div className="mt-4 border-t border-line pt-4">
+            <CommentForm ticketId={ticket.id} />
+          </div>
+        )}
       </section>
     </div>
   );
