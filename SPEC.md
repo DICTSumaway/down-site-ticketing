@@ -55,7 +55,39 @@ OPEN ──(provider acknowledges)──► ACKNOWLEDGED ──► IN_PROGRESS
 
 **Example:** Down Mon 08:00 → provider closes Mon 14:00 → DICT rejects Tue 10:00 (still down) → provider restores Tue 16:00 → DICT approves. **Downtime = 32 hrs.**
 
-**SLA breach:** ticket is flagged `sla_breached` when downtime (or elapsed time, while still open) exceeds the contract's `restoration_sla_hours`.
+**SLA:** there is no per-ticket hour limit. The SLA is the **monthly per-site availability table** in Section 3A. A ticket is flagged `sla_breached` when its site's downtime for the month exceeds the 0% band (more than 2,160 minutes).
+
+---
+
+## 3A. Monthly availability and service credits (agreed)
+
+The contract SLA is measured **per site, per calendar month** (months in Asia/Manila time).
+
+**Service credit bands** (defaults, editable by `dict_admin`, stored in `service_credit_bands`):
+
+| Downtime from (min) | Downtime to (min) | Monthly availability | Service credit (% of month) | Days of extension service |
+|---|---|---|---|---|
+| 0 | 2,160 | 95 – 100% | 0% | 0 |
+| 2,161 | 4,320 | 90 – 94.99% | 20% | 6 |
+| 4,321 | 8,640 | 80 – 89.99% | 40% | 12 |
+| 8,641 | 12,960 | 70 – 79.99% | 60% | 18 |
+| 12,961 | 21,600 | 50 – 69.99% | 80% | 24 |
+| 21,601 | and above | < 50% | 100% | 30 |
+
+Rules:
+1. **Minutes are authoritative.** The band is chosen by total downtime minutes, not by the availability % (the % column assumes a 30-day month and is for display only). Downtime is counted in whole minutes.
+2. **Monthly site downtime** = sum of each ticket's downtime minutes for that site that fall inside the month, **minus approved exclusions**. If periods overlap, each minute is counted once.
+3. **Tickets crossing months are split** at midnight Asia/Manila. Example: down Jan 31 20:00 → restored Feb 1 04:00 = 240 min in January + 240 min in February.
+4. **Open tickets keep counting.** A ticket not yet closed counts up to now (for the current month) or to the end of the month (for past months), and continues into the next month. This includes tickets in PENDING_VERIFICATION and tickets whose closure was rejected (Section 3 rule 4).
+5. A closed ticket counts from `down_since` to its approved `restored_at` (Section 3 rule 3).
+6. **SLA colour on screens** (per site, current month): green below 75% of 2,160 min; amber from 75% up to 2,160 min; red above 2,160 min.
+7. Reports show per site per month: total downtime, excluded minutes, net downtime, availability %, band, service credit %, extension days.
+
+**Exclusions** (time not counted against the provider):
+- Types: `power_interruption`, `preventive_maintenance`, `force_majeure`.
+- Recorded as **excluded time periods** on a ticket (start, end, type, remarks, proof attachments). Only those minutes are removed. Example: a 20-hour outage containing a 5-hour power interruption counts 15 hours.
+- An excluded period must lie within the ticket's downtime (between `down_since` and `restored_at`, or now if still open).
+- **Provider requests, DICT approves:** the provider submits the exclusion with proof; a DICT engineer approves or rejects it (reason required for rejection). Only **approved** exclusions are subtracted. Every request, approval and rejection is kept permanently and written to the event log.
 
 ---
 
@@ -68,7 +100,7 @@ All values below are **defaults, editable by `dict_admin`** in a settings screen
 | L1 | 0 h (ticket opened) | Provider NOC | Assigned DICT engineer | 4 h |
 | L2 | 24 h | Provider account manager | + Provincial engineer | 8 h |
 | L3 | 48 h | Provider management | + TOD Chief (configurable address) | 24 h |
-| Breach | > contract `restoration_sla_hours` | (flag only, shown in reports) | — | — |
+| Breach | site's monthly downtime > 2,160 min (Section 3A) | (flag only, shown in reports) | — | — |
 
 Other timers:
 - **Acknowledgement reminder:** if OPEN for more than 2 h without provider acknowledgement → reminder to provider NOC.
@@ -99,13 +131,15 @@ Emails sent automatically:
 Store all timestamps in UTC (`timestamptz`); display in **Asia/Manila**.
 
 - **providers** — id, name, short_code, noc_email, account_manager_email, management_email, phone, active
-- **contracts** — id, provider_id, name, program (PIALEOS / PICS / SINAG / SUCs / PROVINET / other), restoration_sla_hours, start_date, end_date, active
+- **contracts** — id, provider_id, name, program (PIALEOS / PICS / SINAG / SUCs / PROVINET / other), start_date, end_date, active (no per-ticket SLA hours; the SLA is Section 3A)
 - **sites** — id, site_code (unique), site_name, province, municipality, barangay, site_type (school, LGU, market, RHU, etc.), contract_id, provider_id, active
 - **profiles** — id (= auth user id), full_name, email, role, provider_id (required when role = provider), province (optional), active
 - **tickets** — id, ticket_no (format `R3-YYYY-NNNNN`), site_id, provider_id, contract_id, status, issue_category (no internet / equipment / power / other), description, down_since, opened_at, opened_by, assigned_engineer_id, acknowledged_at, current_level, last_followup_at, sla_breached, downtime_minutes (set on approval), restored_at (from approved request), closed_at, closed_by, cancelled_reason
 - **closure_requests** — id, ticket_id, submitted_by, submitted_at, restored_at, cause_of_outage, action_taken, status (pending / approved / rejected), reviewed_by, reviewed_at, rejection_reason
-- **ticket_events** (append-only audit log) — id, ticket_id, actor_id (null = system), event_type (created, edited, acknowledged, status_changed, comment, attachment_added, closure_requested, closure_approved, closure_rejected, escalated, followup_sent, verification_overdue, cancelled), from_status, to_status, remarks, metadata (jsonb), created_at. No updates or deletes allowed.
-- **attachments** — id, ticket_id, closure_request_id (optional), uploaded_by, file_path (Supabase Storage), file_name, mime_type, created_at
+- **ticket_events** (append-only audit log) — id, ticket_id, actor_id (null = system), event_type (created, edited, acknowledged, status_changed, comment, attachment_added, closure_requested, closure_approved, closure_rejected, exclusion_requested, exclusion_approved, exclusion_rejected, escalated, followup_sent, verification_overdue, cancelled), from_status, to_status, remarks, metadata (jsonb), created_at. No updates or deletes allowed.
+- **downtime_exclusions** — id, ticket_id, exclusion_type (power_interruption / preventive_maintenance / force_majeure), excluded_from, excluded_to, remarks, status (pending / approved / rejected), submitted_by, submitted_at, reviewed_by, reviewed_at, rejection_reason. Kept permanently.
+- **service_credit_bands** — id, downtime_from_min, downtime_to_min (null = and above), availability_label, credit_percent, extension_days
+- **attachments** — id, ticket_id, closure_request_id (optional), exclusion_id (optional), uploaded_by, file_path (Supabase Storage), file_name, mime_type, created_at
 - **sla_levels** — level, trigger_hours, to_recipients, cc_recipients, followup_interval_hours
 - **settings** — key/value (TOD Chief email, provincial engineer emails per province, ack reminder hours, verification deadline hours, EMAIL_MODE, test address)
 - **email_log** — id, ticket_id, event, to, cc, subject, body, mode, status (logged / sent / failed), error, created_at
@@ -118,10 +152,11 @@ Store all timestamps in UTC (`timestamptz`); display in **Asia/Manila**.
 2. **Dashboard** — counts by status, open by province/provider, tickets near/over SLA (colour-coded: green / amber / red), pending DICT verification.
 3. **Ticket list** — filters: status, province, provider, contract/program, level, breached, date range; search by ticket no / site code / name. Shows elapsed downtime live.
 4. **New ticket** (DICT) — pick site (searchable by code/name); provider and contract fill in from the site; down_since; category; description; assigned engineer.
-5. **Ticket detail** — header (status, level, elapsed time, SLA due), timeline of all events, comments, attachments, action buttons by role (Acknowledge, Update, Request Closure, Approve, Reject, Cancel).
+5. **Ticket detail** — header (status, level, elapsed time, site's downtime this month vs. 2,160 min), timeline of all events, comments, attachments, exclusions (with status), action buttons by role (Acknowledge, Update, Request Closure, Approve, Reject, Cancel, Request Exclusion, Approve/Reject Exclusion).
 6. **Closure request form** (provider) — restored_at, cause of outage, action taken, photos/attachments.
-7. **Reports** — downtime per site / provider / contract / province per month; SLA compliance %; breached tickets; export CSV and Excel.
-8. **Admin** — users & invites, providers, contracts, sites (CSV import), SLA levels, settings, email log.
+7. **Exclusion request form** (provider) — type, excluded from/to, remarks, proof attachments.
+8. **Reports** — per site per month: downtime, excluded minutes, net downtime, availability %, service credit %, extension days (Section 3A); totals per provider / contract / province; breached sites; export CSV and Excel.
+9. **Admin** — users & invites, providers, contracts, sites (CSV import), SLA levels, service credit bands, settings, email log.
 
 ---
 
@@ -145,8 +180,8 @@ Build **one phase at a time**. Stop after each phase so Joshua can test it.
 |---|---|---|
 | 1 | Project setup; Supabase project; tables for providers, contracts, sites, tickets, ticket_events; seed test data (2 fake providers, 2 contracts, ~10 fake sites); ticket list, new ticket, ticket detail with status changes and event log | A ticket can be opened, moved through statuses, and closed; every change appears in the timeline |
 | 2 | Auth + roles + RLS; profiles; invite flow; role-based buttons | A test provider user sees only their company's tickets and cannot approve |
-| 3 | Closure requests + approval/rejection workflow; attachments; downtime calculation per Section 3 | The 32-hour example in Section 3 computes correctly |
-| 4 | Reports + CSV/Excel export; dashboard | Monthly downtime per provider/site matches manual computation |
+| 3 | Closure requests + approval/rejection workflow; attachments; downtime calculation per Section 3; exclusion requests + approval (Section 3A); remove per-ticket SLA hours | The 32-hour example in Section 3 computes correctly; an approved exclusion reduces downtime by exactly its minutes, a rejected one does not |
+| 4 | Monthly per-site availability and service credits (Section 3A); service credit bands table; reports + CSV/Excel export; dashboard | Monthly downtime per provider/site matches manual computation, including a ticket that crosses months, an open ticket, and an exclusion; band boundaries (2,160 / 2,161 min etc.) pick the right credit |
 | 5 | SLA levels, scheduler, breach flags, settings screen | A test ticket escalates L1→L2→L3 by itself (use short test thresholds) |
 | 6 | Email module (`log` → `redirect` → `live`), templates, email_log | All emails in Section 4 appear in email_log with correct recipients; redirect mode delivers to test address only |
 | 7 | Admin screens (users, providers, contracts, sites CSV import) | Joshua can load the real site masterlist from CSV |
@@ -157,7 +192,10 @@ Build **one phase at a time**. Stop after each phase so Joshua can test it.
 
 ## 9. Open items (to confirm)
 
-- Actual restoration SLA hours per contract/program
+- Whether preventive maintenance must be notified in advance (and how many days) to qualify as an exclusion
+- What proof is required for each exclusion type (e.g. power utility advisory, PAGASA/NDRRMC bulletin)
+- Whether DICT engineers may add an exclusion directly, without a provider request
+- Whether the service credit bands differ per contract/program (currently one table for all)
 - Final escalation thresholds, follow-up intervals, and recipients per level
 - TOD Chief and provincial engineer email addresses
 - Sending email account and, later, whether DICT IT can authorize sending from a @dict.gov.ph address
