@@ -24,7 +24,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${poppins.variable} ${roboto.variable} ${robotoMono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
-        <header className="bg-band text-white">
+        <header className="bg-band text-white print:hidden">
           <div className="mx-auto flex max-w-[1320px] items-center gap-5 px-6 py-3.5">
             {leftLogos.length > 0 && (
               <div className="flex items-center gap-4">
@@ -42,13 +42,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </div>
         </header>
         <Suspense fallback={<NavAreaFallback />}>
+          {/* menu bar hidden when printing */}
           <NavArea />
         </Suspense>
-        <div className="border-b border-[#f1d868] bg-[#fff8d6] px-4 py-1.5 text-center text-xs font-medium text-[#6b5400]">
+        <div className="border-b border-[#f1d868] bg-[#fff8d6] px-4 py-1.5 text-center text-xs font-medium text-[#6b5400] print:hidden">
           Development build: test data only. All times shown in Manila time.
         </div>
         <main className="mx-auto w-full max-w-[1320px] flex-1 px-6 pt-6 pb-4">{children}</main>
-        <footer className="mt-8 bg-navy text-[#c9d6e6]">
+        <footer className="mt-8 bg-navy text-[#c9d6e6] print:hidden">
           <div className="mx-auto flex max-w-[1320px] flex-wrap justify-between gap-2.5 px-6 py-4 text-[13px]">
             <span>©2026 DICT Region 3 · Down-Site Ticketing (development build)</span>
             <span>Technical Operations Division · FPIAP</span>

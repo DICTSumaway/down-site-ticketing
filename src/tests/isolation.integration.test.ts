@@ -10,6 +10,7 @@
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it } from "vitest";
+import { closureAnswers, closureFiles } from "./helpers";
 
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
@@ -56,6 +57,7 @@ async function ensureActiveTicket(eng: SupabaseClient, code: string): Promise<st
 let eng: SupabaseClient, viewer: SupabaseClient, alpha: SupabaseClient, bravo: SupabaseClient;
 let alphaProviderId: string, bravoProviderId: string;
 let alphaTicket: string, bravoTicket: string;
+let alphaRequest: string;
 
 beforeAll(async () => {
   [eng, viewer, alpha, bravo] = await Promise.all([
@@ -168,10 +170,15 @@ describe("role rules", () => {
   });
 
   it("provider can move own ticket to Pending verification, but CANNOT approve or cancel", async () => {
-    let r = await alpha.rpc("change_ticket_status", { p_ticket_id: alphaTicket, p_to_status: "IN_PROGRESS" });
+    const r = await alpha.rpc("change_ticket_status", { p_ticket_id: alphaTicket, p_to_status: "IN_PROGRESS" });
     expect(r.error).toBeNull();
-    r = await alpha.rpc("change_ticket_status", { p_ticket_id: alphaTicket, p_to_status: "PENDING_VERIFICATION" });
-    expect(r.error).toBeNull();
+    // Phase 3: Pending verification only through a complete closure request (incident report).
+    const files = await closureFiles(alpha, alphaTicket);
+    const sub = await alpha.rpc("submit_closure_request", closureAnswers(alphaTicket, new Date().toISOString(), files));
+    expect(sub.error).toBeNull();
+    alphaRequest = sub.data.id;
+    const selfApprove = await alpha.rpc("review_closure_request", { p_request_id: alphaRequest, p_approve: true });
+    expect(selfApprove.error?.message).toMatch(/not allowed/i);
 
     const approve = await alpha.rpc("change_ticket_status", { p_ticket_id: alphaTicket, p_to_status: "CLOSED" });
     expect(approve.error?.message).toMatch(/not allowed/i);
@@ -200,7 +207,7 @@ describe("role rules", () => {
   });
 
   it("DICT engineer can approve, and the timeline records the real people", async () => {
-    const r = await eng.rpc("change_ticket_status", { p_ticket_id: alphaTicket, p_to_status: "CLOSED" });
+    const r = await eng.rpc("review_closure_request", { p_request_id: alphaRequest, p_approve: true });
     expect(r.error).toBeNull();
     const { data: events } = await eng
       .from("ticket_events")

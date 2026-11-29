@@ -4,11 +4,21 @@ import { useEffect, useState } from "react";
 import { formatDuration, minutesBetween } from "@/lib/time";
 
 /**
- * Time since `from`, ticking every 30 seconds. If `until` is given (ticket finished),
- * shows the fixed duration instead.
+ * Time since `from`, ticking every 30 seconds. If `until` is given (clock stopped),
+ * shows the fixed duration instead. `minus` subtracts approved exclusion minutes.
  * `serverNow` keeps the first render identical on server and browser.
  */
-export function Elapsed({ from, until, serverNow }: { from: string; until?: string | null; serverNow: string }) {
+export function Elapsed({
+  from,
+  until,
+  serverNow,
+  minus = 0,
+}: {
+  from: string;
+  until?: string | null;
+  serverNow: string;
+  minus?: number;
+}) {
   const [now, setNow] = useState(serverNow);
 
   useEffect(() => {
@@ -17,5 +27,5 @@ export function Elapsed({ from, until, serverNow }: { from: string; until?: stri
     return () => clearInterval(id);
   }, [until]);
 
-  return <span className="tabular-nums">{formatDuration(minutesBetween(from, until ?? now))}</span>;
+  return <span className="tabular-nums">{formatDuration(Math.max(0, minutesBetween(from, until ?? now) - minus))}</span>;
 }

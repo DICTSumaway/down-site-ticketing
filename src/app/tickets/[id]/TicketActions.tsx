@@ -27,13 +27,11 @@ export function TicketActions({ ticketId, status, role }: { ticketId: string; st
   const cancel = actions.find((a) => a.key === "cancel");
 
   if (actions.length === 0) {
-    const why =
-      status === "CLOSED" || status === "CANCELLED"
-        ? "No further actions: this ticket is final."
-        : role === "viewer"
-          ? "Your role is read-only."
-          : "Waiting for DICT verification.";
-    return <p className="m-0 text-sm text-muted">{why}</p>;
+    if (status === "CLOSED" || status === "CANCELLED") {
+      return <p className="m-0 text-sm text-muted">No further actions: this ticket is final.</p>;
+    }
+    if (role === "viewer") return <p className="m-0 text-sm text-muted">Your role is read-only.</p>;
+    return null; // closure / review steps are shown by the page itself
   }
 
   const ring = (a: TicketAction) => (chosen?.key === a.key ? "ring-2 ring-gold ring-offset-2" : "");

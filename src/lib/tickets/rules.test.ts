@@ -7,6 +7,9 @@ import {
   canComment,
   canManageUsers,
   canOpenTickets,
+  canRequestExclusion,
+  canReview,
+  canSubmitClosure,
   canTransition,
   isActive,
   reasonRequired,
@@ -78,17 +81,25 @@ describe("ticket lifecycle", () => {
 describe("role permissions (same rules the database enforces)", () => {
   const keys = (status: TicketStatus, role: Role) => actionsForRole(status, role).map((a) => a.key);
 
-  it("DICT admin and engineer get every allowed button", () => {
+  it("DICT admin and engineer get the simple status buttons; approve/reject is done on the closure request", () => {
     for (const role of ["dict_admin", "dict_engineer"] as const) {
-      expect(keys("PENDING_VERIFICATION", role)).toEqual(["approve", "reject", "cancel"]);
       expect(keys("OPEN", role)).toEqual(["acknowledge", "cancel"]);
+      expect(keys("PENDING_VERIFICATION", role)).toEqual(["cancel"]);
+      expect(canReview(role)).toBe(true);
     }
   });
 
-  it("provider can acknowledge, start work and request closure, but never approve, reject or cancel", () => {
+  it("provider can acknowledge and start work, submit closures and exclusions, but never review or cancel", () => {
     expect(keys("OPEN", "provider")).toEqual(["acknowledge"]);
     expect(keys("ACKNOWLEDGED", "provider")).toEqual(["start_work"]);
-    expect(keys("IN_PROGRESS", "provider")).toEqual(["request_closure"]);
+    expect(keys("IN_PROGRESS", "provider")).toEqual([]);
+    expect(canSubmitClosure("provider", "IN_PROGRESS")).toBe(true);
+    expect(canSubmitClosure("provider", "ACKNOWLEDGED")).toBe(false);
+    expect(canSubmitClosure("dict_engineer", "IN_PROGRESS")).toBe(false);
+    expect(canRequestExclusion("provider", "PENDING_VERIFICATION")).toBe(true);
+    expect(canRequestExclusion("provider", "CLOSED")).toBe(false);
+    expect(canReview("provider")).toBe(false);
+    expect(canReview("viewer")).toBe(false);
     expect(keys("PENDING_VERIFICATION", "provider")).toEqual([]);
     for (const s of STATUSES) {
       expect(keys(s, "provider")).not.toContain("approve");

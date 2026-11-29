@@ -9,12 +9,12 @@ values
    'mgmt@bravo-netlink.example.com', '0918-000-0002')
 on conflict (short_code) do nothing;
 
-insert into public.contracts (provider_id, name, program, restoration_sla_hours, start_date, end_date)
-select p.id, c.name, c.program, c.sla, c.start_date::date, c.end_date::date
+insert into public.contracts (provider_id, name, program, start_date, end_date)
+select p.id, c.name, c.program, c.start_date::date, c.end_date::date
 from (values
-  ('ATT', 'TEST PIALEOS Lot 1 - Alpha', 'PIALEOS', 48, '2026-01-01', '2026-12-31'),
-  ('BNT', 'TEST PICS Batch 2 - Bravo',  'PICS',    72, '2026-01-01', '2026-12-31')
-) as c(short_code, name, program, sla, start_date, end_date)
+  ('ATT', 'TEST PIALEOS Lot 1 - Alpha', 'PIALEOS', '2026-01-01', '2026-12-31'),
+  ('BNT', 'TEST PICS Batch 2 - Bravo',  'PICS',    '2026-01-01', '2026-12-31')
+) as c(short_code, name, program, start_date, end_date)
 join public.providers p on p.short_code = c.short_code
 on conflict (name) do nothing;
 

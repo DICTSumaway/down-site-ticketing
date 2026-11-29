@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/tickets/queries";
-import { ISSUE_CATEGORIES, canComment, canOpenTickets, isStatus } from "@/lib/tickets/rules";
+import { ISSUE_CATEGORIES, canComment, canOpenTickets, canReview, isStatus } from "@/lib/tickets/rules";
+import { missingForClosure, type UploadedFile } from "@/lib/tickets/uploads";
 import { manilaInputToUtcIso } from "@/lib/time";
 
 // Server actions can be called directly (not only from our buttons), so each one checks who is
@@ -100,6 +101,158 @@ export async function addCommentAction(_prev: ActionState, formData: FormData): 
   const { error } = await supabase.rpc("add_ticket_comment", {
     p_ticket_id: ticketId,
     p_comment: comment,
+  });
+  if (error) return { error: error.message };
+
+  revalidatePath(`/tickets/${ticketId}`);
+  revalidatePath("/tickets");
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3: closure requests (incident report) and exclusions.
+// Files are uploaded by the browser straight to Storage first; these actions then send the
+// answers plus the list of uploaded files to the database, which checks everything again.
+// ---------------------------------------------------------------------------
+
+export type ClosurePayload = {
+  ticketId: string;
+  restoredAt: string; // datetime-local, Manila
+  problemFound: string;
+  causeOfOutage: string;
+  actionTaken: string;
+  beneficiaryName: string;
+  beneficiaryPosition: string;
+  beneficiaryContactNo: string;
+  beneficiaryConfirmedAt: string; // datetime-local, Manila
+  files: UploadedFile[];
+};
+
+export async function submitClosureAction(p: ClosurePayload): Promise<ActionState> {
+  const user = await signedInUser();
+  if (!user) return { error: "Please sign in again." };
+  if (user.role !== "provider") return { error: "Only the provider submits closure requests." };
+  if (!isUuid(p.ticketId)) return { error: "Unknown ticket." };
+
+  const restoredAt = manilaInputToUtcIso(p.restoredAt);
+  const confirmedAt = manilaInputToUtcIso(p.beneficiaryConfirmedAt);
+  const missing = missingForClosure(
+    {
+      restored_at: restoredAt ?? "",
+      problem_found: p.problemFound,
+      cause_of_outage: p.causeOfOutage,
+      action_taken: p.actionTaken,
+      beneficiary_name: p.beneficiaryName,
+      beneficiary_position: p.beneficiaryPosition,
+      beneficiary_contact_no: p.beneficiaryContactNo,
+      beneficiary_confirmed_at: confirmedAt ?? "",
+    },
+    p.files ?? [],
+  );
+  if (missing.length) return { error: `Still missing: ${missing.join(", ")}.` };
+  const tooLong = [p.problemFound, p.causeOfOutage, p.actionTaken].some((t) => t.length > 4000);
+  if (tooLong) return { error: "Answers are limited to 4000 characters each." };
+
+  const supabase = await createSupabaseServer();
+  const { error } = await supabase.rpc("submit_closure_request", {
+    p_ticket_id: p.ticketId,
+    p_restored_at: restoredAt,
+    p_problem_found: p.problemFound,
+    p_cause_of_outage: p.causeOfOutage,
+    p_action_taken: p.actionTaken,
+    p_beneficiary_name: p.beneficiaryName,
+    p_beneficiary_position: p.beneficiaryPosition,
+    p_beneficiary_contact_no: p.beneficiaryContactNo,
+    p_beneficiary_confirmed_at: confirmedAt,
+    p_files: p.files,
+  });
+  if (error) return { error: error.message };
+
+  revalidatePath(`/tickets/${p.ticketId}`);
+  revalidatePath("/tickets");
+  return { ok: true };
+}
+
+export async function reviewClosureAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await signedInUser();
+  if (!user) return { error: "Please sign in again." };
+  if (!canReview(user.role)) return { error: "Only DICT engineers review closure requests." };
+
+  const requestId = text(formData, "request_id");
+  const ticketId = text(formData, "ticket_id");
+  const decision = text(formData, "decision");
+  const reason = text(formData, "reason");
+  if (!isUuid(requestId) || !isUuid(ticketId)) return { error: "Unknown closure request." };
+  if (decision !== "approve" && decision !== "reject") return { error: "Choose approve or reject." };
+  if (decision === "reject" && !reason) return { error: "A reason is required to reject." };
+
+  const supabase = await createSupabaseServer();
+  const { error } = await supabase.rpc("review_closure_request", {
+    p_request_id: requestId,
+    p_approve: decision === "approve",
+    p_reason: reason || null,
+  });
+  if (error) return { error: error.message };
+
+  revalidatePath(`/tickets/${ticketId}`);
+  revalidatePath("/tickets");
+  return { ok: true };
+}
+
+export type ExclusionPayload = {
+  ticketId: string;
+  exclusionType: string;
+  excludedFrom: string; // datetime-local, Manila
+  excludedTo: string;
+  remarks: string;
+  files: UploadedFile[];
+};
+
+export async function requestExclusionAction(p: ExclusionPayload): Promise<ActionState> {
+  const user = await signedInUser();
+  if (!user) return { error: "Please sign in again." };
+  if (user.role !== "provider") return { error: "Only the provider requests exclusions." };
+  if (!isUuid(p.ticketId)) return { error: "Unknown ticket." };
+
+  const from = manilaInputToUtcIso(p.excludedFrom);
+  const to = manilaInputToUtcIso(p.excludedTo);
+  if (!from || !to) return { error: "Enter the start and end of the excluded period." };
+  if (!p.remarks.trim()) return { error: "Remarks are required." };
+  if (!(p.files ?? []).some((f) => f.kind === "exclusion_proof")) return { error: "Attach at least one proof file." };
+
+  const supabase = await createSupabaseServer();
+  const { error } = await supabase.rpc("request_exclusion", {
+    p_ticket_id: p.ticketId,
+    p_exclusion_type: p.exclusionType,
+    p_excluded_from: from,
+    p_excluded_to: to,
+    p_remarks: p.remarks,
+    p_files: p.files,
+  });
+  if (error) return { error: error.message };
+
+  revalidatePath(`/tickets/${p.ticketId}`);
+  return { ok: true };
+}
+
+export async function reviewExclusionAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await signedInUser();
+  if (!user) return { error: "Please sign in again." };
+  if (!canReview(user.role)) return { error: "Only DICT engineers review exclusions." };
+
+  const exclusionId = text(formData, "exclusion_id");
+  const ticketId = text(formData, "ticket_id");
+  const decision = text(formData, "decision");
+  const reason = text(formData, "reason");
+  if (!isUuid(exclusionId) || !isUuid(ticketId)) return { error: "Unknown exclusion." };
+  if (decision !== "approve" && decision !== "reject") return { error: "Choose approve or reject." };
+  if (decision === "reject" && !reason) return { error: "A reason is required to reject." };
+
+  const supabase = await createSupabaseServer();
+  const { error } = await supabase.rpc("review_exclusion", {
+    p_exclusion_id: exclusionId,
+    p_approve: decision === "approve",
+    p_reason: reason || null,
   });
   if (error) return { error: error.message };
 

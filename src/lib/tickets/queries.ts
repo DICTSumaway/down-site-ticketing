@@ -1,17 +1,18 @@
 import "server-only";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { isStatus, type TicketStatus } from "./rules";
-import type { Engineer, Provider, Site, Ticket, TicketEvent } from "./types";
+import type { Attachment, ClosureRequest, Engineer, Exclusion, Provider, Site, Ticket, TicketEvent } from "./types";
 
 // Every query here runs AS THE SIGNED-IN USER, so Row-Level Security decides what comes back.
 // A provider user automatically gets only their own company's rows; no extra filtering is needed here.
 
 const TICKET_SELECT = `
   id, ticket_no, status, issue_category, description, down_since, opened_at,
-  acknowledged_at, current_level, sla_breached, closed_at, cancelled_reason, provider_id,
+  acknowledged_at, current_level, sla_breached, restored_at, downtime_minutes, closed_at,
+  cancelled_reason, provider_id,
   site:sites!inner ( id, site_code, site_name, province, municipality, barangay, site_type ),
   provider:providers ( id, name, short_code ),
-  contract:contracts ( id, name, program, restoration_sla_hours ),
+  contract:contracts ( id, name, program ),
   assigned:profiles!tickets_assigned_engineer_id_fkey ( id, full_name )
 `;
 
@@ -90,7 +91,7 @@ export async function listActiveSites(): Promise<(Site & { open_ticket_no: strin
       .select(
         `id, site_code, site_name, province, municipality, barangay, site_type,
          provider:providers ( id, name, short_code ),
-         contract:contracts ( id, name, program, restoration_sla_hours )`,
+         contract:contracts ( id, name, program )`,
       )
       .eq("active", true)
       .order("site_code"),
@@ -143,6 +144,78 @@ export async function listEngineers(): Promise<Engineer[]> {
     .order("full_name");
   if (error) throw new Error(error.message);
   return data ?? [];
+}
+
+export const FILES_BUCKET = "ticket-files";
+
+export async function getClosureRequests(ticketId: string): Promise<ClosureRequest[]> {
+  const supabase = await createSupabaseServer();
+  const { data, error } = await supabase
+    .from("closure_requests")
+    .select(
+      `id, ticket_id, submitted_at, restored_at, problem_found, cause_of_outage, action_taken,
+       beneficiary_name, beneficiary_position, beneficiary_contact_no, beneficiary_confirmed_at,
+       status, reviewed_at, rejection_reason,
+       submitter:profiles!closure_requests_submitted_by_fkey ( full_name ),
+       reviewer:profiles!closure_requests_reviewed_by_fkey ( full_name )`,
+    )
+    .eq("ticket_id", ticketId)
+    .order("submitted_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as unknown as ClosureRequest[];
+}
+
+export async function getExclusions(ticketId: string): Promise<Exclusion[]> {
+  const supabase = await createSupabaseServer();
+  const { data, error } = await supabase
+    .from("downtime_exclusions")
+    .select(
+      `id, ticket_id, exclusion_type, excluded_from, excluded_to, remarks, status,
+       submitted_at, reviewed_at, rejection_reason,
+       submitter:profiles!downtime_exclusions_submitted_by_fkey ( full_name ),
+       reviewer:profiles!downtime_exclusions_reviewed_by_fkey ( full_name )`,
+    )
+    .eq("ticket_id", ticketId)
+    .order("excluded_from");
+  if (error) throw new Error(error.message);
+  return (data ?? []) as unknown as Exclusion[];
+}
+
+/** Attachments of a ticket, each with a temporary (1 hour) link. Storage RLS applies. */
+export async function getAttachments(ticketId: string): Promise<Attachment[]> {
+  const supabase = await createSupabaseServer();
+  const { data, error } = await supabase
+    .from("attachments")
+    .select("id, closure_request_id, exclusion_id, kind, file_path, file_name, mime_type, size_bytes, created_at")
+    .eq("ticket_id", ticketId)
+    .order("created_at");
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as Omit<Attachment, "url">[];
+  if (rows.length === 0) return [];
+
+  const { data: signed } = await supabase.storage.from(FILES_BUCKET).createSignedUrls(
+    rows.map((r) => r.file_path),
+    3600,
+  );
+  const urlByPath = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
+  return rows.map((r) => ({ ...r, url: urlByPath.get(r.file_path) ?? null }));
+}
+
+/** Approved exclusions for many tickets at once (for the ticket list). */
+export async function getApprovedExclusions(ticketIds: string[]): Promise<Map<string, Exclusion[]>> {
+  const map = new Map<string, Exclusion[]>();
+  if (ticketIds.length === 0) return map;
+  const supabase = await createSupabaseServer();
+  const { data, error } = await supabase
+    .from("downtime_exclusions")
+    .select("id, ticket_id, exclusion_type, excluded_from, excluded_to, remarks, status")
+    .in("ticket_id", ticketIds)
+    .eq("status", "approved");
+  if (error) throw new Error(error.message);
+  for (const e of (data ?? []) as unknown as Exclusion[]) {
+    map.set(e.ticket_id, [...(map.get(e.ticket_id) ?? []), e]);
+  }
+  return map;
 }
 
 export function isUuid(value: string): boolean {

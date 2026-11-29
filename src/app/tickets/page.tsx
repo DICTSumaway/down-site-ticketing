@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Elapsed } from "@/components/Elapsed";
 import { STATUS_ACCENT, StatusBadge } from "@/components/StatusBadge";
-import { countByStatus, listProviders, listProvinces, listTickets } from "@/lib/tickets/queries";
+import { countByStatus, getApprovedExclusions, listProviders, listProvinces, listTickets } from "@/lib/tickets/queries";
 import { requireUser } from "@/lib/auth";
 import { ISSUE_CATEGORY_LABELS, STATUSES, STATUS_LABELS, canOpenTickets } from "@/lib/tickets/rules";
-import { SLA_DOT, slaColor } from "@/lib/tickets/sla";
+import { allowanceColor, computeDowntime } from "@/lib/tickets/downtime";
 import { formatManila } from "@/lib/time";
 
 // Always shows live database data, so this page waits for it instead of pre-rendering (Next.js 16).
@@ -32,6 +32,7 @@ export default async function TicketsPage({ searchParams }: PageProps<"/tickets"
     countByStatus(),
   ]);
   const serverNow = new Date().toISOString();
+  const exclusionsByTicket = await getApprovedExclusions(tickets.map((t) => t.id));
   const activeCount = counts.OPEN + counts.ACKNOWLEDGED + counts.IN_PROGRESS + counts.PENDING_VERIFICATION;
 
   /** Link for a status tile: keeps the other filters, swaps the status. */
@@ -146,7 +147,7 @@ export default async function TicketsPage({ searchParams }: PageProps<"/tickets"
               : `${STATUS_LABELS[filters.status as keyof typeof STATUS_LABELS] ?? "Tickets"} tickets`}
         </h2>
         <div className="card-sub">
-          {tickets.length} ticket(s). Dot colour vs. contract SLA: green = OK, amber = 75% used, red = exceeded.
+          {tickets.length} ticket(s). Net downtime (after approved exclusions) vs. the 36 h monthly allowance: green = under 27 h, amber = 27–36 h, red = over 36 h.
         </div>
         <div className="tbl-wrap">
           <table className="tbl">
@@ -159,7 +160,7 @@ export default async function TicketsPage({ searchParams }: PageProps<"/tickets"
                 <th>Issue</th>
                 <th>Status</th>
                 <th>Down since</th>
-                <th>Elapsed</th>
+                <th>Net downtime</th>
               </tr>
             </thead>
             <tbody>
@@ -171,9 +172,15 @@ export default async function TicketsPage({ searchParams }: PageProps<"/tickets"
                 </tr>
               )}
               {tickets.map((t) => {
-                const end = t.closed_at ?? serverNow;
-                const color =
-                  t.status === "CANCELLED" ? "none" : slaColor(t.down_since, end, t.contract?.restoration_sla_hours);
+                // Clock stops at the APPROVED restored_at (older Phase 1-2 tickets: at closed_at).
+                const stoppedAt = t.restored_at ?? (t.status === "CLOSED" ? t.closed_at : null);
+                const dt = computeDowntime({
+                  downSince: t.down_since,
+                  closures: stoppedAt ? [{ restored_at: stoppedAt, status: "approved" }] : [],
+                  exclusions: exclusionsByTicket.get(t.id) ?? [],
+                  now: serverNow,
+                });
+                const dot = { green: "bg-ok", amber: "bg-[#f2b705]", red: "bg-bad" }[allowanceColor(dt.netMinutes)];
                 return (
                   <tr key={t.id}>
                     <td className="whitespace-nowrap">
@@ -197,8 +204,8 @@ export default async function TicketsPage({ searchParams }: PageProps<"/tickets"
                         <span className="text-muted">—</span>
                       ) : (
                         <span className="inline-flex items-center gap-2">
-                          <span className={`h-2.5 w-2.5 rounded-full ${SLA_DOT[color]}`} title={`SLA: ${color}`} />
-                          <Elapsed from={t.down_since} until={t.closed_at} serverNow={serverNow} />
+                          <span className={`h-2.5 w-2.5 rounded-full ${dot}`} />
+                          <Elapsed from={t.down_since} until={stoppedAt} serverNow={serverNow} minus={dt.excludedMinutes} />
                         </span>
                       )}
                     </td>

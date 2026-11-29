@@ -86,12 +86,18 @@ export function reasonRequired(from: TicketStatus, to: TicketStatus): boolean {
 export const ROLES = ["dict_admin", "dict_engineer", "provider", "viewer"] as const;
 export type Role = (typeof ROLES)[number];
 
-/** Status buttons a provider may use (on their own company's tickets only). */
-const PROVIDER_ACTIONS: TicketAction["key"][] = ["acknowledge", "start_work", "request_closure"];
+/**
+ * Simple status buttons (change_ticket_status). Since Phase 3 the closure steps have their own forms:
+ * request_closure → closure request form (provider); approve / reject → review of that request (DICT).
+ */
+const STATUS_BUTTONS: TicketAction["key"][] = ["acknowledge", "start_work", "cancel"];
 
-/** Buttons this role may use on a ticket in this status. */
+/** Status buttons a provider may use (on their own company's tickets only). */
+const PROVIDER_ACTIONS: TicketAction["key"][] = ["acknowledge", "start_work"];
+
+/** Simple status buttons this role may use on a ticket in this status. */
 export function actionsForRole(status: TicketStatus, role: Role): TicketAction[] {
-  const all = availableActions(status);
+  const all = availableActions(status).filter((a) => STATUS_BUTTONS.includes(a.key));
   if (role === "dict_admin" || role === "dict_engineer") return all;
   if (role === "provider") return all.filter((a) => PROVIDER_ACTIONS.includes(a.key));
   return []; // viewer: read-only
@@ -103,6 +109,20 @@ export function canOpenTickets(role: Role): boolean {
 
 export function canComment(role: Role): boolean {
   return role !== "viewer";
+}
+
+/** SPEC 1 / 2A: only the provider submits closure requests and exclusion requests. */
+export function canSubmitClosure(role: Role, status: TicketStatus): boolean {
+  return role === "provider" && status === "IN_PROGRESS";
+}
+
+export function canRequestExclusion(role: Role, status: TicketStatus): boolean {
+  return role === "provider" && isActive(status);
+}
+
+/** DICT admin/engineer approve or reject closure requests and exclusions. */
+export function canReview(role: Role): boolean {
+  return role === "dict_admin" || role === "dict_engineer";
 }
 
 export function canManageUsers(role: Role): boolean {

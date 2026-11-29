@@ -23,7 +23,7 @@ export function MenuBar({
 }) {
   const pathname = usePathname();
   return (
-    <div className="sticky top-0 z-20 bg-navy shadow-[0_2px_8px_rgba(0,20,50,.18)]">
+    <div className="sticky top-0 z-20 bg-navy shadow-[0_2px_8px_rgba(0,20,50,.18)] print:hidden">
       <div className="mx-auto flex min-h-[52px] max-w-[1320px] flex-wrap items-center gap-2 px-6 py-2">
         <nav className="flex flex-1 flex-wrap justify-center gap-1">
           {items.map((item) => {
