@@ -209,11 +209,13 @@ describe("role rules", () => {
   it("DICT engineer can approve, and the timeline records the real people", async () => {
     const r = await eng.rpc("review_closure_request", { p_request_id: alphaRequest, p_approve: true });
     expect(r.error).toBeNull();
-    const { data: events } = await eng
+    const { data: all } = await eng
       .from("ticket_events")
       .select("event_type, actor_id, metadata")
       .eq("ticket_id", alphaTicket)
       .order("id");
+    // People's actions only (email entries since Phase 6 are recorded by the system, actor = null).
+    const events = all!.filter((e) => e.event_type !== "email");
     expect(events!.every((e) => e.actor_id !== null)).toBe(true);
     const labels = new Set(events!.map((e) => (e.metadata as { actor_label?: string }).actor_label));
     expect(labels.has("TEST Engineer")).toBe(true);

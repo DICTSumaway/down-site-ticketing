@@ -98,3 +98,32 @@ export function closureAnswers(ticketId: string, restoredAt: string, files: Test
     p_files: files,
   };
 }
+
+export type SlaConfig = {
+  l2: number; // hours
+  l3: number;
+  f1: number; // follow-up intervals (hours)
+  f2: number;
+  f3: number;
+  ack: number;
+  ver: number;
+};
+
+/** Current SLA levels and reminder hours (tests must not assume the defaults; the admin may change them). */
+export async function loadSlaConfig(c: SupabaseClient): Promise<SlaConfig> {
+  const [{ data: lv }, { data: st }] = await Promise.all([
+    c.from("sla_levels").select("level, trigger_hours, followup_interval_hours").order("level"),
+    c.from("settings").select("key, value").in("key", ["ack_reminder_hours", "verification_deadline_hours"]),
+  ]);
+  const L = (n: number) => lv!.find((x) => x.level === n)!;
+  const S = (k: string, d: number) => Number(st?.find((x) => x.key === k)?.value ?? d);
+  return {
+    l2: Number(L(2).trigger_hours),
+    l3: Number(L(3).trigger_hours),
+    f1: Number(L(1).followup_interval_hours),
+    f2: Number(L(2).followup_interval_hours),
+    f3: Number(L(3).followup_interval_hours),
+    ack: S("ack_reminder_hours", 2),
+    ver: S("verification_deadline_hours", 24),
+  };
+}

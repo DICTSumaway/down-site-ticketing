@@ -4,7 +4,8 @@ import type { SlaLevel } from "@/lib/sla";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { listProvinces } from "@/lib/tickets/queries";
 import { formatManila } from "@/lib/time";
-import { BandsForm, LevelForm, RunNowButton, SettingsForm } from "./Forms";
+import { serverEmailStatus } from "@/lib/email/server";
+import { BandsForm, EmailSettingsForm, LevelForm, RunNowButton, SettingsForm } from "./Forms";
 
 export const instant = false;
 
@@ -40,6 +41,7 @@ export default async function SettingsPage() {
   const s = new Map((settingsRes.data ?? []).map((r) => [r.key as string, r.value as unknown]));
   const runs = (runsRes.data ?? []) as Run[];
   const status = (statusRes.data ?? {}) as { schedule?: string | null; active?: boolean };
+  const emailServer = serverEmailStatus();
 
   return (
     <div className="space-y-5">
@@ -48,8 +50,7 @@ export default async function SettingsPage() {
         <h1>Settings</h1>
         <p>
           Escalation levels, reminders and service credit bands (SPEC Sections 3A and 4). Changes apply from the next
-          scheduler run. Emails are sent from Phase 6; until then each escalation and reminder is recorded in the
-          ticket timeline with its intended recipients.
+          scheduler run. Each escalation and reminder also creates an email (see Email below and the Email log).
         </p>
       </div>
 
@@ -107,6 +108,23 @@ export default async function SettingsPage() {
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section className="card space-y-3">
+        <div>
+          <h2 className="card-title">Email</h2>
+          <div className="card-sub">
+            Every email is recorded in the Email log. Whether it is actually sent depends on this mode AND the
+            server switch. See the Email log page for the full picture.
+          </div>
+        </div>
+        <EmailSettingsForm
+          mode={String(s.get("email_mode") ?? "log")}
+          testAddress={String(s.get("email_test_address") ?? "")}
+          baseUrl={String(s.get("app_base_url") ?? "http://localhost:3000")}
+          serverMode={emailServer.serverMode}
+          smtpConfigured={emailServer.smtpConfigured}
+        />
       </section>
 
       <section className="card space-y-3">

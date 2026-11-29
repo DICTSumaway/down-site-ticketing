@@ -57,6 +57,7 @@ const EVENT_TITLES: Record<string, string> = {
   followup_sent: "Follow-up / reminder (SLA scheduler)",
   verification_overdue: "DICT verification overdue",
   cancelled: "Ticket cancelled",
+  email: "Email",
 };
 
 const REVIEW_PILL: Record<ReviewStatus, string> = { pending: "p-violet", approved: "p-ok", rejected: "p-bad" };
@@ -65,7 +66,7 @@ const ALLOWANCE_DOT = { green: "bg-ok", amber: "bg-[#f2b705]", red: "bg-bad" } a
 
 /** Left stripe colour of each timeline entry. */
 function eventColor(e: TicketEvent): string {
-  if (e.event_type === "comment") return "#9aa9bb";
+  if (e.event_type === "comment" || e.event_type === "email") return "#9aa9bb";
   if (e.event_type === "closure_rejected" || e.event_type === "exclusion_rejected") return "var(--color-warn)";
   if (e.event_type.startsWith("exclusion")) return "var(--color-violet)";
   if (e.to_status) return STATUS_ACCENT[e.to_status];

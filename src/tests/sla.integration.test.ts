@@ -10,12 +10,14 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadMonthlyReport } from "@/lib/reports/load";
-import { clearSite, closureAnswers, closureFiles, signIn, siteId } from "./helpers";
+import { clearSite, closureAnswers, closureFiles, loadSlaConfig, signIn, siteId, type SlaConfig } from "./helpers";
 
 const H = 3_600_000;
 let admin: SupabaseClient, eng: SupabaseClient, alpha: SupabaseClient;
 let ticketId: string;
 let t0: number; // down_since in ms
+let cfg: SlaConfig;
+let pendingT: number; // hours after down for the pending-verification checks
 
 type Summary = {
   skipped?: boolean;
@@ -51,6 +53,8 @@ beforeAll(async () => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   [eng, alpha] = await Promise.all([signIn("ENGINEER"), signIn("PROVIDER_ALPHA")]);
+  cfg = await loadSlaConfig(admin);
+  pendingT = Math.max(cfg.l3 + cfg.f3 + 0.1, 2 * cfg.ver + 0.5);
   await clearSite(eng, "TEST-R3-0004");
   const down = new Date(Date.now() - 10 * 60_000).toISOString();
   const { data, error } = await eng.rpc("create_ticket", {
@@ -82,25 +86,26 @@ describe("only the scheduler and the admin can run it", () => {
   });
 });
 
-describe("L1 → L2 → L3 with the default levels (L2 at 24 h, L3 at 48 h)", () => {
-  it("at 30 min: L1, nothing to do", async () => {
-    const s = await runAt(0.5 * H);
+describe("L1 → L2 → L3 by itself (uses the CURRENT levels from Settings)", () => {
+  it("early on: L1, nothing to do", async () => {
+    const s = await runAt(Math.min(0.5, cfg.ack, cfg.f1) * 0.5 * H);
     expect(s.tickets_checked).toBe(1);
     expect([s.escalations, s.followups, s.ack_reminders]).toEqual([0, 0, 0]);
     expect((await ticket()).current_level).toBe(1);
   });
 
-  it("2 h after OPENING (opened 10 min after down): one acknowledgement reminder, and never twice", async () => {
-    expect((await runAt(2.1 * H)).ack_reminders).toBe(0); // only 1 h 56 since opening
-    expect((await runAt(2.3 * H)).ack_reminders).toBe(1);
-    expect((await runAt(2.4 * H)).ack_reminders).toBe(0);
+  it("acknowledgement reminder once, counted from OPENING (opened 10 min after down)", async () => {
+    const ackAt = cfg.ack + 10 / 60; // hours after down
+    expect((await runAt((ackAt - 0.05) * H)).ack_reminders).toBe(0);
+    expect((await runAt((ackAt + 0.1) * H)).ack_reminders).toBe(1);
+    expect((await runAt((ackAt + 0.2) * H)).ack_reminders).toBe(0);
   });
 
-  it("at 24 h 01: escalates to L2 by itself, once", async () => {
-    const s = await runAt(24.02 * H);
+  it("at the L2 start: escalates to L2 by itself, once", async () => {
+    const s = await runAt((cfg.l2 + 0.02) * H);
     expect(s.escalations).toBe(1);
     expect((await ticket()).current_level).toBe(2);
-    const again = await runAt(24.03 * H);
+    const again = await runAt((cfg.l2 + 0.03) * H);
     expect([again.escalations, again.followups]).toEqual([0, 0]);
   });
 
@@ -111,23 +116,19 @@ describe("L1 → L2 → L3 with the default levels (L2 at 24 h, L3 at 48 h)", ()
       .eq("ticket_id", ticketId)
       .eq("event_type", "escalated")
       .order("id");
+    const { data: l2 } = await eng.from("sla_levels").select("to_recipients, cc_recipients").eq("level", 2).single();
     expect(data!.length).toBe(1);
     expect(data![0].actor_id).toBeNull(); // system
-    expect(data![0].metadata).toMatchObject({
-      from_level: 1,
-      to_level: 2,
-      to: ["provider_account_manager"],
-      cc: ["assigned_engineer", "provincial_engineer"],
-    });
+    expect(data![0].metadata).toMatchObject({ from_level: 1, to_level: 2, to: l2!.to_recipients, cc: l2!.cc_recipients });
   });
 
-  it("8 h later: one L2 follow-up (L2 interval = 8 h)", async () => {
-    expect((await runAt(32.1 * H)).followups).toBe(1);
-    expect((await runAt(32.2 * H)).followups).toBe(0);
+  it("one L2 follow-up after the L2 interval", async () => {
+    expect((await runAt((cfg.l2 + cfg.f2 + 0.1) * H)).followups).toBe(1);
+    expect((await runAt((cfg.l2 + cfg.f2 + 0.2) * H)).followups).toBe(0);
   });
 
-  it("at 48 h 01: escalates to L3", async () => {
-    expect((await runAt(48.02 * H)).escalations).toBe(1);
+  it("at the L3 start: escalates to L3", async () => {
+    expect((await runAt((cfg.l3 + 0.02) * H)).escalations).toBe(1);
     expect((await ticket()).current_level).toBe(3);
   });
 });
@@ -142,16 +143,24 @@ describe("pending verification, rejection, breach", () => {
     const sub = await alpha.rpc("submit_closure_request", closureAnswers(ticketId, new Date().toISOString(), files));
     expect(sub.error).toBeNull();
 
-    // 25 h past the last L3 follow-up time and > 48 h after submission (simulated)
-    const s = await runAt(73.1 * H);
+    // Past an L3 follow-up interval AND more than 2 × the verification deadline after submission.
+    const s = await runAt(pendingT * H);
     expect(s.followups).toBe(0);
     expect(s.escalations).toBe(0);
     expect(s.verification_overdue).toBe(2); // stage 1 (engineer) and stage 2 (admin)
-    expect((await runAt(73.2 * H)).verification_overdue).toBe(0);
+    expect((await runAt((pendingT + 0.1) * H)).verification_overdue).toBe(0);
   });
 
-  it("the site is now over 36 h this month → ticket flagged SLA breached", async () => {
-    expect((await ticket()).sla_breached).toBe(true);
+  it("breach flag matches the site's net downtime for that month (> 2,160 min)", async () => {
+    const asOf = new Date(t0 + pendingT * H);
+    const local = new Date(asOf.getTime() + 8 * H);
+    const { data } = await eng.rpc("site_month_downtime", {
+      p_site_id: await siteId(eng, "TEST-R3-0004"),
+      p_year: local.getUTCFullYear(),
+      p_month: local.getUTCMonth() + 1,
+      p_now: asOf.toISOString(),
+    });
+    expect((await ticket()).sla_breached).toBe(data![0].net_minutes > 2160);
   });
 
   it("after DICT rejects, follow-ups resume at L3", async () => {
@@ -163,7 +172,7 @@ describe("pending verification, rejection, breach", () => {
       .single();
     const r = await eng.rpc("review_closure_request", { p_request_id: req!.id, p_approve: false, p_reason: "[test] still down" });
     expect(r.error).toBeNull();
-    const s = await runAt(73.3 * H);
+    const s = await runAt((pendingT + 0.2) * H);
     expect(s.followups).toBe(1);
     expect((await ticket()).current_level).toBe(3);
   });

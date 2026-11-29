@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/auth";
+import { kickDispatch } from "@/lib/email/server";
 import { isRecipient } from "@/lib/sla";
 import { createSupabaseServer } from "@/lib/supabase/server";
 
@@ -108,10 +109,37 @@ export async function runSchedulerNowAction(): Promise<SettingsState> {
   const supabase = await createSupabaseServer();
   const { data, error } = await supabase.rpc("run_sla_scheduler_now");
   if (error) return { error: error.message };
+  await kickDispatch(); // send any emails the run queued (if both switches allow)
   revalidatePath("/admin/settings");
   const d = data as Record<string, number | boolean>;
   if (d.skipped) return { ok: "Another run is in progress; try again in a minute." };
   return {
     ok: `Checked ${d.tickets_checked} active ticket(s): ${d.escalations} escalation(s), ${d.followups} follow-up(s), ${d.ack_reminders} acknowledgement reminder(s), ${d.verification_overdue} verification reminder(s), ${d.breaches_flagged} new breach flag(s).`,
   };
+}
+
+export async function updateEmailSettingsAction(_prev: SettingsState, formData: FormData): Promise<SettingsState> {
+  const denied = await requireAdmin();
+  if (denied) return { error: denied };
+
+  const mode = String(formData.get("email_mode") ?? "log");
+  const testAddress = String(formData.get("email_test_address") ?? "").trim();
+  const baseUrl = String(formData.get("app_base_url") ?? "").trim().replace(/\/+$/, "");
+  if (mode === "live" && formData.get("confirm_live") !== "yes") {
+    return { error: 'Tick "I understand real ISP and DICT addresses will receive email" to switch to live.' };
+  }
+
+  const supabase = await createSupabaseServer();
+  // Order matters: the test address must exist before redirect mode is accepted.
+  for (const [key, value] of [
+    ["email_test_address", testAddress],
+    ["app_base_url", baseUrl],
+    ["email_mode", mode],
+  ] as const) {
+    const { error } = await supabase.rpc("update_setting", { p_key: key, p_value: value });
+    if (error) return { error: error.message };
+  }
+  revalidatePath("/admin/settings");
+  revalidatePath("/admin/email");
+  return { ok: `Email settings saved (mode: ${mode}).` };
 }

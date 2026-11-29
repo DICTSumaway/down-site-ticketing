@@ -7,6 +7,7 @@ import {
   runSchedulerNowAction,
   updateBandsAction,
   updateLevelAction,
+  updateEmailSettingsAction,
   updateSettingsAction,
   type SettingsState,
 } from "./actions";
@@ -203,6 +204,71 @@ export function RunNowButton() {
         {pending ? "Running…" : "Run the scheduler now"}
       </button>
       <Result state={state} />
+    </form>
+  );
+}
+
+export function EmailSettingsForm({
+  mode,
+  testAddress,
+  baseUrl,
+  serverMode,
+  smtpConfigured,
+}: {
+  mode: string;
+  testAddress: string;
+  baseUrl: string;
+  serverMode: string;
+  smtpConfigured: boolean;
+}) {
+  const [state, action, pending] = useActionState<SettingsState, FormData>(updateEmailSettingsAction, {});
+  const [chosen, setChosen] = useState(mode);
+  const options = [
+    { v: "log", t: "Log only", d: "Record every email in the Email log; send nothing. Safe default." },
+    { v: "redirect", t: "Redirect", d: "Send every email to the test address only (for testing real delivery)." },
+    { v: "live", t: "Live", d: "Send to the real recipients (ISPs, engineers, TOD Chief)." },
+  ];
+  return (
+    <form action={action} className="space-y-4">
+      <div className="grid gap-2 md:grid-cols-3">
+        {options.map((o) => (
+          <label
+            key={o.v}
+            className={`flex cursor-pointer gap-2 rounded-[10px] border p-3 ${chosen === o.v ? "border-navy bg-soft" : "border-line bg-white"}`}
+          >
+            <input type="radio" name="email_mode" value={o.v} checked={chosen === o.v} onChange={() => setChosen(o.v)} />
+            <span>
+              <b className="font-display">{o.t}</b>
+              <span className="block text-xs text-muted">{o.d}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      {chosen === "live" && (
+        <label className="flex items-center gap-2 rounded-md border-l-4 border-bad bg-bad/5 px-3 py-2 text-sm">
+          <input type="checkbox" name="confirm_live" value="yes" />I understand real ISP and DICT addresses will receive email.
+        </label>
+      )}
+      <div className="grid gap-4 md:grid-cols-2">
+        <label className="flex flex-col gap-1">
+          <span className="field-label">Test address (redirect mode)</span>
+          <input name="email_test_address" type="email" defaultValue={testAddress} className="input" />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="field-label">App address (for the link in emails)</span>
+          <input name="app_base_url" type="url" defaultValue={baseUrl} className="input" />
+        </label>
+      </div>
+      <p className="m-0 rounded-md bg-soft px-3 py-2 text-xs text-muted">
+        Second safety switch: the server only sends if <b>EMAIL_MODE</b> in <code>.env.local</code> also allows it
+        (now: <b>{serverMode}</b>) and the sending account is set up (now: <b>{smtpConfigured ? "yes" : "no"}</b>).
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <button disabled={pending} className="btn btn-primary">
+          {pending ? "Saving…" : "Save email settings"}
+        </button>
+        <Result state={state} />
+      </div>
     </form>
   );
 }

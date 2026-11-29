@@ -7,7 +7,8 @@ import { createServerClient } from "@supabase/ssr";
  *  2. sends anyone who is not signed in to /login.
  * This is a convenience check only. The real protection is Row-Level Security in the database.
  */
-const PUBLIC_PATHS = ["/login", "/auth/confirm"];
+// /api/email/dispatch checks its own authorization (cron secret or admin session).
+const PUBLIC_PATHS = ["/login", "/auth/confirm", "/api/email/dispatch"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });

@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
+import { kickDispatch } from "@/lib/email/server";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/tickets/queries";
 import { ISSUE_CATEGORIES, canComment, canOpenTickets, canReview, isStatus } from "@/lib/tickets/rules";
@@ -22,6 +24,13 @@ function text(formData: FormData, name: string): string {
 async function signedInUser() {
   const session = await getSession();
   return session?.user ?? null;
+}
+
+/** After the response: send any emails this action queued (only if both email switches allow it). */
+function sendQueuedEmailsLater() {
+  after(async () => {
+    await kickDispatch();
+  });
 }
 
 export async function createTicketAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -55,6 +64,7 @@ export async function createTicketAction(_prev: ActionState, formData: FormData)
     p_assigned_engineer_id: engineerId || null,
   });
   if (error) return { error: error.message };
+  sendQueuedEmailsLater();
 
   revalidatePath("/tickets");
   redirect(`/tickets/${(data as { id: string }).id}`);
@@ -167,6 +177,7 @@ export async function submitClosureAction(p: ClosurePayload): Promise<ActionStat
     p_files: p.files,
   });
   if (error) return { error: error.message };
+  sendQueuedEmailsLater();
 
   revalidatePath(`/tickets/${p.ticketId}`);
   revalidatePath("/tickets");
@@ -193,6 +204,7 @@ export async function reviewClosureAction(_prev: ActionState, formData: FormData
     p_reason: reason || null,
   });
   if (error) return { error: error.message };
+  sendQueuedEmailsLater();
 
   revalidatePath(`/tickets/${ticketId}`);
   revalidatePath("/tickets");
