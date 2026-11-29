@@ -1,17 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Poppins, Roboto, Roboto_Mono } from "next/font/google";
+import { getLogos, Logo } from "@/components/HeaderLogos";
+import { ManilaClock } from "@/components/ManilaClock";
+import { MenuBar } from "@/components/MenuBar";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const poppins = Poppins({ variable: "--font-poppins", subsets: ["latin"], weight: ["500", "600", "700", "800"] });
+const roboto = Roboto({ variable: "--font-roboto", subsets: ["latin"], weight: ["400", "500", "700"] });
+const robotoMono = Roboto_Mono({ variable: "--font-roboto-mono", subsets: ["latin"], weight: ["400", "500"] });
 
 export const metadata: Metadata = {
   title: "Down-Site Ticketing · DICT R3 FPIAP",
@@ -19,29 +16,41 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
+  const logos = getLogos();
+  const leftLogos = logos.filter((l) => l.name !== "free-wifi");
+  const rightLogo = logos.find((l) => l.name === "free-wifi");
+
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col font-sans">
-        <header className="border-b border-slate-200 bg-white">
-          <div className="mx-auto flex max-w-6xl items-center gap-6 px-4 py-3">
-            <Link href="/tickets" className="font-semibold text-slate-900">
-              Down-Site Ticketing
-              <span className="ml-2 text-xs font-normal text-slate-500">DICT R3 · FPIAP</span>
+    <html lang="en" className={`${poppins.variable} ${roboto.variable} ${robotoMono.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col">
+        <header className="bg-band text-white">
+          <div className="mx-auto flex max-w-[1320px] items-center gap-5 px-6 py-3.5">
+            {leftLogos.length > 0 && (
+              <div className="flex items-center gap-4">
+                {leftLogos.map((l) => (
+                  <Logo key={l.name} src={l.src} alt={l.alt} />
+                ))}
+              </div>
+            )}
+            <Link href="/tickets" className="mr-auto flex flex-col gap-0.5">
+              <b className="font-display text-xl leading-tight font-bold tracking-wide md:text-2xl">Down-Site Ticketing</b>
+              <span className="text-[13.5px] opacity-90">Free Public Internet Access Program · Central Luzon</span>
             </Link>
-            <nav className="flex gap-4 text-sm">
-              <Link href="/tickets" className="text-slate-700 hover:text-blue-700">
-                Tickets
-              </Link>
-              <Link href="/tickets/new" className="text-slate-700 hover:text-blue-700">
-                New ticket
-              </Link>
-            </nav>
+            <ManilaClock />
+            {rightLogo && <Logo src={rightLogo.src} alt={rightLogo.alt} />}
           </div>
         </header>
-        <div className="border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-center text-xs text-amber-900">
+        <MenuBar />
+        <div className="border-b border-[#f1d868] bg-[#fff8d6] px-4 py-1.5 text-center text-xs font-medium text-[#6b5400]">
           Development build (Phase 1): no login yet, test data only. All times shown in Manila time.
         </div>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
+        <main className="mx-auto w-full max-w-[1320px] flex-1 px-6 pt-6 pb-4">{children}</main>
+        <footer className="mt-8 bg-navy text-[#c9d6e6]">
+          <div className="mx-auto flex max-w-[1320px] flex-wrap justify-between gap-2.5 px-6 py-4 text-[13px]">
+            <span>©2026 DICT Region 3 · Down-Site Ticketing (Phase 1 build)</span>
+            <span>Technical Operations Division · FPIAP</span>
+          </div>
+        </footer>
       </body>
     </html>
   );

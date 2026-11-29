@@ -7,7 +7,9 @@ import type { Site } from "@/lib/tickets/types";
 
 type SiteOption = Site & { open_ticket_no: string | null };
 
-const input = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm";
+function Required() {
+  return <span className="text-bad"> *</span>;
+}
 
 export function NewTicketForm({ sites, defaultDownSince }: { sites: SiteOption[]; defaultDownSince: string }) {
   const [state, formAction, pending] = useActionState<ActionState, FormData>(createTicketAction, {});
@@ -29,23 +31,26 @@ export function NewTicketForm({ sites, defaultDownSince }: { sites: SiteOption[]
   const selected = sites.find((s) => s.id === siteId) ?? null;
 
   return (
-    <form action={formAction} className="space-y-5 rounded-lg border border-slate-200 bg-white p-5">
+    <form action={formAction} className="card space-y-5">
       <input type="hidden" name="site_id" value={siteId} />
 
-      <fieldset className="space-y-2">
-        <label htmlFor="site-search" className="block text-sm font-medium">
-          Site <span className="text-red-600">*</span>
+      <div>
+        <h2 className="card-title">1 · Site</h2>
+        <div className="card-sub">Search by site code, name, municipality or province, then click the site.</div>
+        <label htmlFor="site-search" className="field-label">
+          Site
+          <Required />
         </label>
         <input
           id="site-search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Type site code, name, municipality or province…"
-          className={input}
+          placeholder="e.g. TEST-R3-0003 or Malolos"
+          className="input mt-1"
           autoComplete="off"
         />
-        <div className="max-h-56 overflow-y-auto rounded-md border border-slate-200">
-          {matches.length === 0 && <p className="p-3 text-sm text-slate-500">No sites found.</p>}
+        <div className="mt-2 max-h-60 overflow-y-auto rounded-[10px] border border-line">
+          {matches.length === 0 && <p className="p-3 text-sm text-muted">No sites found.</p>}
           {matches.map((s) => {
             const busy = s.open_ticket_no !== null;
             const isSel = s.id === siteId;
@@ -55,103 +60,107 @@ export function NewTicketForm({ sites, defaultDownSince }: { sites: SiteOption[]
                 type="button"
                 disabled={busy}
                 onClick={() => setSiteId(s.id)}
-                className={`block w-full border-b border-slate-100 px-3 py-2 text-left text-sm last:border-0 ${
-                  isSel ? "bg-blue-50 ring-1 ring-inset ring-blue-400" : "hover:bg-slate-50"
+                aria-pressed={isSel}
+                className={`block w-full border-b border-line border-l-4 px-3 py-2 text-left text-sm last:border-b-0 ${
+                  isSel ? "border-l-navy bg-soft" : "border-l-transparent hover:bg-[#f8fafc]"
                 } disabled:cursor-not-allowed disabled:opacity-50`}
               >
-                <span className="font-mono text-xs text-slate-500">{s.site_code}</span>{" "}
-                <span className="font-medium">{s.site_name}</span>
-                <span className="text-slate-500">
+                <span className="font-mono text-xs text-muted">{s.site_code}</span>{" "}
+                <span className="font-display font-semibold">{s.site_name}</span>
+                <span className="text-muted">
                   {" "}
                   · {s.municipality}, {s.province}
                 </span>
-                {busy && <span className="ml-2 text-xs text-red-700">(already has {s.open_ticket_no})</span>}
+                {busy && <span className="pill p-bad ml-2">already has {s.open_ticket_no}</span>}
               </button>
             );
           })}
         </div>
-      </fieldset>
+      </div>
 
       {selected && (
-        <div className="grid grid-cols-2 gap-3 rounded-md bg-slate-50 p-3 text-sm">
+        <div className="grid gap-3 rounded-lg border-l-4 border-gold bg-soft p-3 text-sm sm:grid-cols-2">
           <div>
-            <div className="text-xs text-slate-500">Provider (from site)</div>
-            <div className="font-medium">{selected.provider?.name ?? "—"}</div>
+            <div className="field-label">Provider (from site)</div>
+            <div className="font-display font-semibold">{selected.provider?.name ?? "—"}</div>
           </div>
           <div>
-            <div className="text-xs text-slate-500">Contract (from site)</div>
-            <div className="font-medium">
-              {selected.contract ? `${selected.contract.name} · SLA ${selected.contract.restoration_sla_hours}h` : "—"}
+            <div className="field-label">Contract (from site)</div>
+            <div className="font-display font-semibold">
+              {selected.contract ? `${selected.contract.name} · ${selected.contract.program}` : "—"}
             </div>
           </div>
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="space-y-1 text-sm font-medium">
-          <span>
-            Down since (Manila time) <span className="text-red-600">*</span>
-          </span>
-          <input
-            type="datetime-local"
-            name="down_since"
-            value={downSince}
-            onChange={(e) => setDownSince(e.target.value)}
-            required
-            className={input}
-          />
-          <span className="block text-xs font-normal text-slate-500">When the site actually went down.</span>
-        </label>
-        <label className="space-y-1 text-sm font-medium">
-          <span>
-            Issue category <span className="text-red-600">*</span>
-          </span>
-          <select
-            name="issue_category"
-            required
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className={input}
-          >
-            <option value="" disabled>
-              Choose…
-            </option>
-            {ISSUE_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {ISSUE_CATEGORY_LABELS[c]}
+      <div>
+        <h2 className="card-title">2 · Outage details</h2>
+        <div className="card-sub">Times are in Manila time.</div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="flex flex-col gap-1">
+            <span className="field-label">
+              Down since
+              <Required />
+            </span>
+            <input
+              type="datetime-local"
+              name="down_since"
+              value={downSince}
+              onChange={(e) => setDownSince(e.target.value)}
+              required
+              className="input"
+            />
+            <span className="text-xs text-muted">When the site actually went down (from monitoring).</span>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="field-label">
+              Issue category
+              <Required />
+            </span>
+            <select
+              name="issue_category"
+              required
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="input"
+            >
+              <option value="" disabled>
+                Choose…
               </option>
-            ))}
-          </select>
+              {ISSUE_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {ISSUE_CATEGORY_LABELS[c]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <label className="mt-4 flex flex-col gap-1">
+          <span className="field-label">Description</span>
+          <textarea
+            name="description"
+            rows={4}
+            maxLength={4000}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className="input"
+          />
         </label>
+        <p className="mt-2 text-xs text-muted">Assigned engineer: available after login is added (Phase 2).</p>
       </div>
 
-      <label className="block space-y-1 text-sm font-medium">
-        <span>Description</span>
-        <textarea
-          name="description"
-          rows={4}
-          maxLength={4000}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          className={input}
-        />
-      </label>
-
-      <p className="text-xs text-slate-500">Assigned engineer: available after login is added (Phase 2).</p>
-
       {state.error && (
-        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+        <p role="alert" className="alert-error">
           {state.error}
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={pending || !siteId}
-        className="rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50"
-      >
-        {pending ? "Creating…" : "Open ticket"}
-      </button>
+      <div className="flex items-center gap-3 border-t border-line pt-4">
+        <button type="submit" disabled={pending || !siteId} className="btn btn-primary">
+          {pending ? "Creating…" : "Open ticket"}
+        </button>
+        {!siteId && <span className="text-sm text-muted">Pick a site first.</span>}
+      </div>
     </form>
   );
 }

@@ -105,6 +105,18 @@ export async function listActiveSites(): Promise<(Site & { open_ticket_no: strin
   }));
 }
 
+/** Number of tickets in each status (all time). */
+export async function countByStatus(): Promise<Record<TicketStatus, number>> {
+  await connection();
+  const { data, error } = await getSupabase().from("tickets").select("status");
+  if (error) throw new Error(error.message);
+  const counts = { OPEN: 0, ACKNOWLEDGED: 0, IN_PROGRESS: 0, PENDING_VERIFICATION: 0, CLOSED: 0, CANCELLED: 0 };
+  for (const row of data ?? []) {
+    if (isStatus(row.status)) counts[row.status] += 1;
+  }
+  return counts;
+}
+
 export async function listProviders(): Promise<Provider[]> {
   await connection();
   const { data, error } = await getSupabase().from("providers").select("id, name, short_code").order("name");

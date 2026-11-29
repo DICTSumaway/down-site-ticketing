@@ -21,8 +21,8 @@ export function slaDueAt(downSince: string, slaHours: number | null | undefined)
 }
 
 export const SLA_DOT: Record<SlaColor, string> = {
-  green: "bg-green-500",
-  amber: "bg-amber-500",
-  red: "bg-red-600",
-  none: "bg-slate-300",
+  green: "bg-ok",
+  amber: "bg-[#f2b705]",
+  red: "bg-bad",
+  none: "bg-line",
 };
