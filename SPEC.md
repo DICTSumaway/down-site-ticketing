@@ -44,6 +44,31 @@ OPEN ──(provider acknowledges)──► ACKNOWLEDGED ──► IN_PROGRESS
 
 ---
 
+## 2A. Closure request = incident report (agreed)
+
+When the provider asks DICT to verify that a site is restored (IN_PROGRESS → PENDING_VERIFICATION), they must submit a closure request. The form answers **are the incident report**; no separate report file is needed (one may be attached optionally). The system shows a printable incident report for each closure request.
+
+Required answers:
+1. **Restored at**: date and time the site came back (not in the future, not before `down_since`).
+2. **Problem found**: what the problem was.
+3. **Cause of outage**.
+4. **Action taken**.
+5. **Beneficiary confirmation**: name, position, contact number, and date/time the beneficiary confirmed the site is working.
+
+Required attachments:
+- **At least 2 site photos** (for example the working access point and a speed test or connected-device screenshot).
+- **Signed beneficiary confirmation**: a photo or scan of the signed confirmation.
+
+Optional: incident report file, other supporting files.
+
+Rules:
+- The request cannot be submitted until every required answer and attachment is present. This is checked in the database, not only on screen.
+- Allowed file types: JPG, PNG, WEBP, PDF (photos must be images). Size limit per file to be set in Phase 3 (proposed 10 MB).
+- Files are stored in Supabase Storage. Provider isolation applies: a provider can only see files of their own company's tickets.
+- DICT reviews the answers and attachments, then approves or rejects (Section 2, Section 3). A rejected request and its attachments are kept permanently as evidence.
+
+---
+
 ## 3. Downtime and SLA clock rules (agreed)
 
 1. **Clock start** = `down_since` — when the site actually went down (from monitoring). Defaults to ticket creation time; DICT can edit it (edit is logged).
@@ -135,11 +160,11 @@ Store all timestamps in UTC (`timestamptz`); display in **Asia/Manila**.
 - **sites** — id, site_code (unique), site_name, province, municipality, barangay, site_type (school, LGU, market, RHU, etc.), contract_id, provider_id, active
 - **profiles** — id (= auth user id), full_name, email, role, provider_id (required when role = provider), province (optional), active
 - **tickets** — id, ticket_no (format `R3-YYYY-NNNNN`), site_id, provider_id, contract_id, status, issue_category (no internet / equipment / power / other), description, down_since, opened_at, opened_by, assigned_engineer_id, acknowledged_at, current_level, last_followup_at, sla_breached, downtime_minutes (set on approval), restored_at (from approved request), closed_at, closed_by, cancelled_reason
-- **closure_requests** — id, ticket_id, submitted_by, submitted_at, restored_at, cause_of_outage, action_taken, status (pending / approved / rejected), reviewed_by, reviewed_at, rejection_reason
+- **closure_requests** — id, ticket_id, submitted_by, submitted_at, restored_at, problem_found (what the problem was), cause_of_outage, action_taken, beneficiary_name, beneficiary_position, beneficiary_contact_no, beneficiary_confirmed_at, status (pending / approved / rejected), reviewed_by, reviewed_at, rejection_reason. This row is the provider's **incident report** (Section 2A).
 - **ticket_events** (append-only audit log) — id, ticket_id, actor_id (null = system), event_type (created, edited, acknowledged, status_changed, comment, attachment_added, closure_requested, closure_approved, closure_rejected, exclusion_requested, exclusion_approved, exclusion_rejected, escalated, followup_sent, verification_overdue, cancelled), from_status, to_status, remarks, metadata (jsonb), created_at. No updates or deletes allowed.
 - **downtime_exclusions** — id, ticket_id, exclusion_type (power_interruption / preventive_maintenance / force_majeure), excluded_from, excluded_to, remarks, status (pending / approved / rejected), submitted_by, submitted_at, reviewed_by, reviewed_at, rejection_reason. Kept permanently.
 - **service_credit_bands** — id, downtime_from_min, downtime_to_min (null = and above), availability_label, credit_percent, extension_days
-- **attachments** — id, ticket_id, closure_request_id (optional), exclusion_id (optional), uploaded_by, file_path (Supabase Storage), file_name, mime_type, created_at
+- **attachments** — id, ticket_id, closure_request_id (optional), exclusion_id (optional), kind (site_photo / beneficiary_confirmation / incident_report / exclusion_proof / other), uploaded_by, file_path (Supabase Storage), file_name, mime_type, created_at
 - **sla_levels** — level, trigger_hours, to_recipients, cc_recipients, followup_interval_hours
 - **settings** — key/value (TOD Chief email, provincial engineer emails per province, ack reminder hours, verification deadline hours, EMAIL_MODE, test address)
 - **email_log** — id, ticket_id, event, to, cc, subject, body, mode, status (logged / sent / failed), error, created_at
@@ -153,7 +178,7 @@ Store all timestamps in UTC (`timestamptz`); display in **Asia/Manila**.
 3. **Ticket list** — filters: status, province, provider, contract/program, level, breached, date range; search by ticket no / site code / name. Shows elapsed downtime live.
 4. **New ticket** (DICT) — pick site (searchable by code/name); provider and contract fill in from the site; down_since; category; description; assigned engineer.
 5. **Ticket detail** — header (status, level, elapsed time, site's downtime this month vs. 2,160 min), timeline of all events, comments, attachments, exclusions (with status), action buttons by role (Acknowledge, Update, Request Closure, Approve, Reject, Cancel, Request Exclusion, Approve/Reject Exclusion).
-6. **Closure request form** (provider) — restored_at, cause of outage, action taken, photos/attachments.
+6. **Closure request form** (provider) — the incident report and proof described in Section 2A; a printable incident report view of each closure request.
 7. **Exclusion request form** (provider) — type, excluded from/to, remarks, proof attachments.
 8. **Reports** — per site per month: downtime, excluded minutes, net downtime, availability %, service credit %, extension days (Section 3A); totals per provider / contract / province; breached sites; export CSV and Excel.
 9. **Admin** — users & invites, providers, contracts, sites (CSV import), SLA levels, service credit bands, settings, email log.
@@ -180,7 +205,7 @@ Build **one phase at a time**. Stop after each phase so Joshua can test it.
 |---|---|---|
 | 1 | Project setup; Supabase project; tables for providers, contracts, sites, tickets, ticket_events; seed test data (2 fake providers, 2 contracts, ~10 fake sites); ticket list, new ticket, ticket detail with status changes and event log | A ticket can be opened, moved through statuses, and closed; every change appears in the timeline |
 | 2 | Auth + roles + RLS; profiles; invite flow; role-based buttons | A test provider user sees only their company's tickets and cannot approve |
-| 3 | Closure requests + approval/rejection workflow; attachments; downtime calculation per Section 3; exclusion requests + approval (Section 3A); remove per-ticket SLA hours | The 32-hour example in Section 3 computes correctly; an approved exclusion reduces downtime by exactly its minutes, a rejected one does not |
+| 3 | Closure requests with incident report, beneficiary confirmation and photos (Section 2A) + approval/rejection workflow; attachments; downtime calculation per Section 3; exclusion requests + approval (Section 3A); remove per-ticket SLA hours | The 32-hour example in Section 3 computes correctly; a closure request cannot be submitted without the required answers, 2 site photos and the signed beneficiary confirmation; an approved exclusion reduces downtime by exactly its minutes, a rejected one does not |
 | 4 | Monthly per-site availability and service credits (Section 3A); service credit bands table; reports + CSV/Excel export; dashboard | Monthly downtime per provider/site matches manual computation, including a ticket that crosses months, an open ticket, and an exclusion; band boundaries (2,160 / 2,161 min etc.) pick the right credit |
 | 5 | SLA levels, scheduler, breach flags, settings screen | A test ticket escalates L1→L2→L3 by itself (use short test thresholds) |
 | 6 | Email module (`log` → `redirect` → `live`), templates, email_log | All emails in Section 4 appear in email_log with correct recipients; redirect mode delivers to test address only |
