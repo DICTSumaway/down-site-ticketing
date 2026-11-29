@@ -1,0 +1,126 @@
+import "server-only";
+import { connection } from "next/server";
+import { getSupabase } from "@/lib/supabase/server";
+import { isStatus, type TicketStatus } from "./rules";
+import type { Provider, Site, Ticket, TicketEvent } from "./types";
+
+const TICKET_SELECT = `
+  id, ticket_no, status, issue_category, description, down_since, opened_at,
+  acknowledged_at, current_level, sla_breached, closed_at, cancelled_reason,
+  site:sites!inner ( id, site_code, site_name, province, municipality, barangay, site_type ),
+  provider:providers ( id, name, short_code ),
+  contract:contracts ( id, name, program, restoration_sla_hours )
+`;
+
+export type TicketFilters = {
+  /** "active" (default), "all", or one exact status */
+  status?: string;
+  providerId?: string;
+  province?: string;
+  q?: string;
+};
+
+/** Characters that have meaning in Supabase filter strings; removed from search text. */
+function cleanSearch(q: string): string {
+  return q.replace(/[,()%*\\"']/g, " ").trim().slice(0, 60);
+}
+
+export async function listTickets(filters: TicketFilters): Promise<Ticket[]> {
+  await connection(); // always fetch fresh data on each request
+  const supabase = getSupabase();
+
+  let query = supabase.from("tickets").select(TICKET_SELECT).order("opened_at", { ascending: false }).limit(500);
+
+  const status = filters.status ?? "active";
+  if (status === "active") {
+    query = query.not("status", "in", "(CLOSED,CANCELLED)");
+  } else if (isStatus(status)) {
+    query = query.eq("status", status);
+  }
+  if (filters.providerId) query = query.eq("provider_id", filters.providerId);
+  if (filters.province) query = query.eq("site.province", filters.province);
+
+  const q = filters.q ? cleanSearch(filters.q) : "";
+  if (q) {
+    // Match ticket number, or site code / site name.
+    const { data: sites, error } = await supabase
+      .from("sites")
+      .select("id")
+      .or(`site_code.ilike.%${q}%,site_name.ilike.%${q}%`)
+      .limit(200);
+    if (error) throw new Error(error.message);
+    const ids = (sites ?? []).map((s) => s.id);
+    query = ids.length
+      ? query.or(`ticket_no.ilike.%${q}%,site_id.in.(${ids.join(",")})`)
+      : query.ilike("ticket_no", `%${q}%`);
+  }
+
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return (data ?? []) as unknown as Ticket[];
+}
+
+export async function getTicket(id: string): Promise<Ticket | null> {
+  await connection();
+  if (!isUuid(id)) return null;
+  const { data, error } = await getSupabase().from("tickets").select(TICKET_SELECT).eq("id", id).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data as unknown as Ticket | null;
+}
+
+export async function getTicketEvents(ticketId: string): Promise<TicketEvent[]> {
+  await connection();
+  const { data, error } = await getSupabase()
+    .from("ticket_events")
+    .select("id, event_type, from_status, to_status, remarks, metadata, created_at")
+    .eq("ticket_id", ticketId)
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as TicketEvent[];
+}
+
+export async function listActiveSites(): Promise<(Site & { open_ticket_no: string | null })[]> {
+  await connection();
+  const supabase = getSupabase();
+  const [sitesRes, openRes] = await Promise.all([
+    supabase
+      .from("sites")
+      .select(
+        `id, site_code, site_name, province, municipality, barangay, site_type,
+         provider:providers ( id, name, short_code ),
+         contract:contracts ( id, name, program, restoration_sla_hours )`,
+      )
+      .eq("active", true)
+      .order("site_code"),
+    supabase.from("tickets").select("site_id, ticket_no").not("status", "in", "(CLOSED,CANCELLED)"),
+  ]);
+  if (sitesRes.error) throw new Error(sitesRes.error.message);
+  if (openRes.error) throw new Error(openRes.error.message);
+
+  const openBySite = new Map((openRes.data ?? []).map((t) => [t.site_id as string, t.ticket_no as string]));
+  return ((sitesRes.data ?? []) as unknown as Site[]).map((s) => ({
+    ...s,
+    open_ticket_no: openBySite.get(s.id) ?? null,
+  }));
+}
+
+export async function listProviders(): Promise<Provider[]> {
+  await connection();
+  const { data, error } = await getSupabase().from("providers").select("id, name, short_code").order("name");
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+export async function listProvinces(): Promise<string[]> {
+  await connection();
+  const { data, error } = await getSupabase().from("sites").select("province");
+  if (error) throw new Error(error.message);
+  return [...new Set((data ?? []).map((r) => r.province as string))].sort();
+}
+
+export function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
+export type { TicketStatus };
