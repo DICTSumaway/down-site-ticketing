@@ -34,7 +34,7 @@ export default async function AdminHome() {
   return (
     <div className="space-y-5">
       <div className="page-top">
-        <span className="badge">ADMIN</span>
+        <span className="badge">Admin</span>
         <h1>Administration</h1>
         <p>Only the DICT admin can see and change these. Pick a section below, or use the Admin menu at the top from any page.</p>
       </div>

@@ -14,7 +14,7 @@ export default async function NewTicketPage() {
   return (
     <div className="mx-auto max-w-4xl">
       <div className="page-top">
-        <span className="badge">FPIAP · DICT REGION 3</span>
+        <span className="badge">FPIAP · DICT Region 3</span>
         <h1>New ticket</h1>
         <p>Report a Free Wi-Fi site that is down. Provider and contract come from the site.</p>
       </div>

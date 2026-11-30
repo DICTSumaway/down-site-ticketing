@@ -33,13 +33,13 @@ export default async function MonitoringPage() {
   return (
     <div className="space-y-5">
       <div className="page-top">
-        <span className="badge">NOC · DICT REGION 3</span>
+        <span className="badge">NOC · DICT Region 3</span>
         <h1>Monitoring</h1>
         <p>From the cloud tools to NMSv2: check every site, record it, gather the data and declare it.</p>
       </div>
 
       <div className="rounded-[12px] border border-[#f1d868] bg-[#fff8d6] px-4 py-3 text-[13.5px] text-[#6b5400]">
-        🔒 Links and logins for every tool are in the <Ext l={NOC_FILE} />. Never paste a password in a chat, report or
+        <b>Passwords:</b> links and logins for every tool are in the <Ext l={NOC_FILE} />. Never paste a password in a chat, report or
         screenshot.
       </div>
 

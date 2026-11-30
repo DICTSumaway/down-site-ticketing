@@ -133,7 +133,7 @@ export default async function DashboardPage() {
     const url = pdfLinks.get(id);
     return url ? (
       <a href={url} target="_blank" rel="noreferrer" className="link text-[13px]">
-        📄 PDF
+        PDF
       </a>
     ) : (
       <span className="pill p-bad">no PDF</span>
@@ -156,7 +156,7 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-5">
       <div className="page-top">
-        <span className="badge">FPIAP · DICT REGION 3</span>
+        <span className="badge">FPIAP · DICT Region 3</span>
         <h1>Dashboard</h1>
         <p>
           Live status of Free Wi-Fi outages{user.role === "provider" ? ` for ${user.providerName ?? "your company"}` : ""}.

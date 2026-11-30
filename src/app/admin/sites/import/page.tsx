@@ -12,7 +12,7 @@ export default async function SiteImportPage() {
         ← Sites
       </Link>
       <div className="page-top">
-        <span className="badge">ADMIN</span>
+        <span className="badge">Admin</span>
         <h1>Import sites from CSV</h1>
         <p>
           In Google Sheets: <b>File → Download → Comma-separated values (.csv)</b> for the tab with the site list, then

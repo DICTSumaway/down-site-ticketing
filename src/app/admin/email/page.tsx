@@ -81,7 +81,7 @@ export default async function EmailLogPage({ searchParams }: PageProps<"/admin/e
         ← Admin
       </Link>
       <div className="page-top">
-        <span className="badge">FPIAP · DICT REGION 3</span>
+        <span className="badge">FPIAP · DICT Region 3</span>
         <h1>Email log</h1>
         <p>Every email the system wants to send (SPEC Section 4), sent or not, with its recipients and full text.</p>
       </div>

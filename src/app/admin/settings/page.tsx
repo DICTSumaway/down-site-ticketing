@@ -50,7 +50,7 @@ export default async function SettingsPage() {
         ← Admin
       </Link>
       <div className="page-top">
-        <span className="badge">FPIAP · DICT REGION 3</span>
+        <span className="badge">FPIAP · DICT Region 3</span>
         <h1>Settings</h1>
         <p>
           Escalation levels, reminders and service credit bands (SPEC Sections 3A and 4). Changes apply from the next

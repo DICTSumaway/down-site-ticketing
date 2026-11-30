@@ -68,7 +68,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
         ← Admin
       </Link>
       <div className="page-top">
-        <span className="badge">FPIAP · DICT REGION 3</span>
+        <span className="badge">FPIAP · DICT Region 3</span>
         <h1>Users</h1>
         <p>
           Accounts are invite-only. When you add a person, the system emails them a one-time link to set their

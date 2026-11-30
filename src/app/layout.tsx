@@ -1,18 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Poppins, Roboto, Roboto_Mono } from "next/font/google";
+import { Public_Sans, Roboto_Mono } from "next/font/google";
 import { NavSidebar, NavTopBar, NavTopBarFallback } from "@/components/NavArea";
 import "./globals.css";
 
-const poppins = Poppins({
-  variable: "--font-poppins",
+// Public Sans: the plain, highly legible typeface made for government websites.
+const publicSans = Public_Sans({
+  variable: "--font-public-sans",
   subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
-});
-const roboto = Roboto({
-  variable: "--font-roboto",
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
+  weight: ["400", "500", "600", "700"],
 });
 const robotoMono = Roboto_Mono({
   variable: "--font-roboto-mono",
@@ -33,7 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${poppins.variable} ${roboto.variable} ${robotoMono.variable} h-full antialiased`}
+      className={`${publicSans.variable} ${robotoMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full">
         {/* left menu (hidden when printing) */}

@@ -94,7 +94,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
     <div className="space-y-5">
       <div className="page-top flex flex-wrap items-end justify-between gap-4">
         <div>
-          <span className="badge">FPIAP · DICT REGION 3</span>
+          <span className="badge">FPIAP · DICT Region 3</span>
           <h1>Monthly downtime report</h1>
           <p>
             {monthLabel(month)} · per site, Manila time. Net downtime = outage minutes in the month minus approved

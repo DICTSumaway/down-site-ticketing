@@ -79,7 +79,7 @@ export default async function SitesAdminPage({ searchParams }: PageProps<"/admin
       </Link>
       <div className="page-top flex flex-wrap items-end justify-between gap-4">
         <div>
-          <span className="badge">ADMIN</span>
+          <span className="badge">Admin</span>
           <h1>Sites</h1>
           <p>Free Wi-Fi sites (locations). The site code must be unique; tickets are opened per site.</p>
         </div>

@@ -40,7 +40,7 @@ export default async function ContractsPage({ searchParams }: PageProps<"/admin/
         ← Admin
       </Link>
       <div className="page-top">
-        <span className="badge">ADMIN</span>
+        <span className="badge">Admin</span>
         <h1>Contracts</h1>
         <p>Each contract belongs to one provider. Sites point to a contract; the SLA is the monthly table in SPEC 3A.</p>
       </div>

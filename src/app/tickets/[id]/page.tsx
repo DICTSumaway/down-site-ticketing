@@ -282,7 +282,7 @@ export default async function TicketDetailPage({ params, searchParams }: PagePro
 
       <div className="page-top">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="badge">FPIAP · DICT REGION 3</span>
+          <span className="badge">FPIAP · DICT Region 3</span>
           <StatusBadge status={ticket.status} />
           <span className={`pill ${ticket.current_level >= 3 ? "p-bad" : ticket.current_level === 2 ? "p-warn" : "p-mut"}`}>
             Level L{ticket.current_level}
@@ -319,7 +319,7 @@ export default async function TicketDetailPage({ params, searchParams }: PagePro
             ) : (
               reports.map((a) => (
                 <a key={a.id} href={a.url ?? undefined} target="_blank" rel="noreferrer" className="link">
-                  📄 {a.closure_request_id ? "Provider report" : "Opening report"} · {formatManila(a.created_at)}
+                  {a.closure_request_id ? "Provider report" : "Opening report"} · {formatManila(a.created_at)}
                 </a>
               ))
             )}

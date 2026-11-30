@@ -21,7 +21,7 @@ export default async function ClosureRequestPage({ params }: PageProps<"/tickets
         ← Back to {ticket.ticket_no}
       </Link>
       <div className="page-top">
-        <span className="badge">INCIDENT REPORT · CLOSURE REQUEST</span>
+        <span className="badge">Incident report · closure request</span>
         <h1>Request verification</h1>
         <p>
           <b className="font-display text-ink">{ticket.site.site_name}</b> · {ticket.site.site_code} · down since{" "}

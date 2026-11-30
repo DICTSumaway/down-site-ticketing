@@ -47,7 +47,7 @@ export default async function ProvidersPage({ searchParams }: PageProps<"/admin/
         ← Admin
       </Link>
       <div className="page-top">
-        <span className="badge">ADMIN</span>
+        <span className="badge">Admin</span>
         <h1>Providers</h1>
         <p>ISPs and service providers. The three email addresses receive the escalation emails (SPEC Section 4).</p>
       </div>

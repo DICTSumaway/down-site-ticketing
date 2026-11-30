@@ -58,7 +58,7 @@ export default async function TicketsPage({ searchParams }: PageProps<"/tickets"
     <div className="space-y-5">
       <div className="page-top flex flex-wrap items-end justify-between gap-4">
         <div>
-          <span className="badge">FPIAP · DICT REGION 3</span>
+          <span className="badge">FPIAP · DICT Region 3</span>
           <h1>Down-site tickets</h1>
           <p>
             {isProvider

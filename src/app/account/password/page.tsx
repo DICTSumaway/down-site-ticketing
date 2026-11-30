@@ -11,7 +11,7 @@ export default async function SetPasswordPage() {
   return (
     <div className="mx-auto max-w-md">
       <div className="page-top">
-        <span className="badge">FPIAP · DICT REGION 3</span>
+        <span className="badge">FPIAP · DICT Region 3</span>
         <h1>Set your password</h1>
         <p>
           Signed in as <b className="text-ink">{session.email}</b>. Choose a password of at least 10 characters.
