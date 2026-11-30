@@ -45,3 +45,6 @@ next-env.d.ts
 
 # Supabase CLI local state
 supabase/.temp/
+
+# Original full-size logo files (kept locally, not needed by the app)
+branding/originals/

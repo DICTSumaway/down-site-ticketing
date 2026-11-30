@@ -33,7 +33,7 @@ function isOn(href: string, pathname: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Slim white top bar: logos and name, menu (current page underlined in gold), signed-in user. */
+/** Slim navy top bar (logos are white/pale, made for a dark background): logos and name, menu (current page underlined in gold), signed-in user. */
 export function MenuBar({
   items,
   user,
@@ -45,7 +45,7 @@ export function MenuBar({
 }) {
   const pathname = usePathname();
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-white/95 backdrop-blur print:hidden">
+    <header className="sticky top-0 z-20 bg-navy text-white shadow-[0_1px_0_rgba(0,0,0,.08)] print:hidden">
       <div className="mx-auto flex min-h-16 max-w-[1320px] flex-wrap items-center gap-x-6 gap-y-1 px-6 py-2">
         <Link href={user ? "/dashboard" : "/login"} className="flex shrink-0 items-center gap-3">
           <span className="flex items-center gap-2">
@@ -54,8 +54,8 @@ export function MenuBar({
             ))}
           </span>
           <span className="leading-tight">
-            <b className="block font-display text-[15px] font-semibold text-navy">Down-Site Ticketing</b>
-            <span className="block text-[11.5px] text-muted">DICT Region III · Free Wi-Fi</span>
+            <b className="block font-display text-[15px] font-semibold text-white">Down-Site Ticketing</b>
+            <span className="block text-[11.5px] text-white/65">DICT Region III · Free Wi-Fi</span>
           </span>
         </Link>
 
@@ -68,7 +68,7 @@ export function MenuBar({
                 href={item.href}
                 aria-current={on ? "page" : undefined}
                 className={`border-b-2 px-3 py-2 text-[14px] font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-gold ${
-                  on ? "border-gold text-navy" : "border-transparent text-muted hover:text-ink"
+                  on ? "border-gold text-white" : "border-transparent text-white/70 hover:text-white"
                 }`}
               >
                 {item.label}
@@ -80,14 +80,14 @@ export function MenuBar({
         {user && (
           <div className="ml-auto flex items-center gap-3 md:ml-0">
             <span className="text-right leading-tight">
-              <b className="block text-[13px] font-semibold text-ink">{user.fullName}</b>
-              <span className="text-[11.5px] text-muted">
+              <b className="block text-[13px] font-semibold text-white">{user.fullName}</b>
+              <span className="text-[11.5px] text-white/65">
                 {user.roleLabel}
                 {user.company ? ` · ${user.company}` : ""}
               </span>
             </span>
             <form action={signOut}>
-              <button className="btn btn-outline !px-3 !py-1 text-xs">Sign out</button>
+              <button className="btn !border-white/40 !px-3 !py-1 text-xs text-white hover:!border-white hover:bg-white/10">Sign out</button>
             </form>
           </div>
         )}

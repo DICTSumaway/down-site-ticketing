@@ -27,5 +27,5 @@ export async function NavArea() {
 }
 
 export function NavAreaFallback() {
-  return <div className="sticky top-0 z-20 min-h-16 border-b border-line bg-white" />;
+  return <div className="sticky top-0 z-20 min-h-16 bg-navy" />;
 }
