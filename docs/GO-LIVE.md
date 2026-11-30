@@ -60,5 +60,5 @@ A person can only sign in with Google if an admin already added their @dict.gov.
 - [ ] Check **Admin → Settings**: SLA levels (defaults 24 h / 48 h), reminder hours, TOD Chief and provincial engineer emails.
 - [x] Email timer migration pushed to production (2026-11-30).
 - [x] Vault secret for the email timer (checked 2026-11-30: live site answered 200, secret matches).
-- [ ] Supabase prod: sign-up off, leaked-password protection if available.
-- [ ] Reset the production database password (it was exposed in chat once).
+- [x] Supabase prod: sign-up off (2026-11-30). Leaked-password protection: optional, if the plan allows.
+- [x] Production database password reset (2026-11-30).
