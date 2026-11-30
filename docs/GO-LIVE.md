@@ -53,12 +53,12 @@ A person can only sign in with Google if an admin already added their @dict.gov.
 **Admin → Users** (sign-up stays off). Providers keep using email + password.
 
 ## First-day checklist
-- [ ] Admin account works (done 2026-11-30).
+- [x] Admin account works (2026-11-30).
 - [ ] Add the second admin and engineers in **Admin → Users**.
 - [ ] Providers with L1/L2/L3 emails in **Admin → Providers**.
 - [ ] Import the real site masterlist (**Admin → Sites → Import from CSV**).
 - [ ] Check **Admin → Settings**: SLA levels (defaults 24 h / 48 h), reminder hours, TOD Chief and provincial engineer emails.
 - [x] Email timer migration pushed to production (2026-11-30).
-- [ ] Vault secret for the email timer (above).
+- [x] Vault secret for the email timer (checked 2026-11-30: live site answered 200, secret matches).
 - [ ] Supabase prod: sign-up off, leaked-password protection if available.
 - [ ] Reset the production database password (it was exposed in chat once).
