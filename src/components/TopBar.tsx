@@ -31,7 +31,7 @@ export function TopBar({
           </button>
         )}
         <b className="font-display text-[15px] font-semibold text-navy md:hidden">
-          Down-Site Ticketing
+          NOC Monitoring Ticketing
         </b>
         {user && (
           <div className="ml-auto flex items-center gap-3">

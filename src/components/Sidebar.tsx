@@ -184,10 +184,10 @@ function Brand({ compact }: { compact: boolean }) {
             ))}
           </span>
           <b className="block font-display text-[15px] font-semibold text-white">
-            Down-Site Ticketing
+            DICT Region 3 - NOC Monitoring
           </b>
           <span className="block text-[11.5px] text-white/65">
-            DICT Region III · Free Wi-Fi
+            Ticketing
           </span>
         </span>
       )}

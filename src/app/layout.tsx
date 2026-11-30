@@ -17,7 +17,7 @@ const robotoMono = Roboto_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Down-Site Ticketing · DICT R3 FPIAP",
+  title: "DICT Region 3 - NOC Monitoring Ticketing",
   description: "Free Wi-Fi site outage tracking for DICT Region III",
 };
 
@@ -54,7 +54,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <footer className="border-t border-line print:hidden">
             <div className="mx-auto flex max-w-[1320px] flex-wrap justify-between gap-2.5 px-6 py-4 text-xs text-muted">
               <span>
-                ©2026 DICT Region 3 · Down-Site Ticketing
+                ©2026 DICT Region 3 · NOC Monitoring Ticketing
                 {isLive ? "" : " (development build)"} · All times in Manila
                 time
               </span>
