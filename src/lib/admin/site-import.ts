@@ -139,7 +139,12 @@ export function prepareRows(records: Record<string, string>[], mapping: Mapping)
       errors.push({ line, message: "Site code is longer than 60 characters." });
       return;
     }
-    if (!REGION3_PROVINCES.includes(province)) unknownProvinces.add(province);
+    if (!REGION3_PROVINCES.includes(province)) {
+      // Stops a wrong column choice (e.g. site type mapped as Province) from importing.
+      unknownProvinces.add(province);
+      errors.push({ line, message: `"${province}" is not a Region III province. Check that the Province column is the right one.` });
+      return;
+    }
 
     const row: SiteInput = {
       line,
@@ -174,7 +179,7 @@ export function prepareRows(records: Record<string, string>[], mapping: Mapping)
 
   const warnings: string[] = [];
   if (unknownProvinces.size) {
-    warnings.push(`Provinces outside Region III (kept as typed): ${[...unknownProvinces].join(", ")}.`);
+    warnings.push(`Not Region III provinces (those rows are not imported): ${[...unknownProvinces].join(", ")}.`);
   }
   return { rows, errors, merged, warnings };
 }

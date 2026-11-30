@@ -44,7 +44,7 @@ describe("preparing rows", () => {
   const p = prepareRows(records, guessMapping(headers));
 
   it("keeps one row per site code (one row per AP is merged) and cleans text", () => {
-    expect(p.rows.map((r) => r.site_code)).toEqual(["R3-AUR-001", "R3-BUL-002", "R3-XXX-004"]);
+    expect(p.rows.map((r) => r.site_code)).toEqual(["R3-AUR-001", "R3-BUL-002"]);
     expect(p.merged).toBe(1);
     const mal = p.rows[1];
     expect([mal.site_name, mal.province, mal.barangay, mal.active, mal.program]).toEqual([
@@ -61,10 +61,11 @@ describe("preparing rows", () => {
     expect(p.errors).toEqual([
       { line: 5, message: "Missing site code." },
       { line: 6, message: "Missing provider." },
+      { line: 8, message: "\"Metro Manila\" is not a Region III province. Check that the Province column is the right one." },
     ]);
   });
 
-  it("warns about provinces outside Region III", () => {
+  it("refuses provinces outside Region III (catches a wrong column choice)", () => {
     expect(p.warnings[0]).toContain("Metro Manila");
   });
 

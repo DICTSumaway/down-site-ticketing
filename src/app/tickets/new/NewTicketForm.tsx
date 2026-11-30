@@ -113,6 +113,14 @@ export function NewTicketForm({
       } catch (e) {
         warn = `The ticket is open, but: ${(e as Error).message}`;
       }
+      // Next.js keeps this page alive in the background: start clean for the next ticket.
+      setStep("edit");
+      setSiteId("");
+      setSearch("");
+      setCategory("");
+      setDescription("");
+      setPhotos([]);
+      setBusy(null);
       router.push(`/tickets/${id}?opened=1${warn ? `&warn=${encodeURIComponent(warn.slice(0, 300))}` : ""}`);
     } catch (e) {
       setError((e as Error).message);
