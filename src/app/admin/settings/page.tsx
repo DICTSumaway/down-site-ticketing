@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { loadBands } from "@/lib/reports/load";
 import type { SlaLevel } from "@/lib/sla";
@@ -45,6 +46,9 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-5">
+      <Link href="/admin" className="link text-sm">
+        ← Admin
+      </Link>
       <div className="page-top">
         <span className="badge">FPIAP · DICT REGION 3</span>
         <h1>Settings</h1>

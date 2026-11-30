@@ -77,6 +77,9 @@ export default async function EmailLogPage({ searchParams }: PageProps<"/admin/e
 
   return (
     <div className="space-y-5">
+      <Link href="/admin" className="link text-sm">
+        ← Admin
+      </Link>
       <div className="page-top">
         <span className="badge">FPIAP · DICT REGION 3</span>
         <h1>Email log</h1>

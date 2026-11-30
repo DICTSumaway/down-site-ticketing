@@ -20,6 +20,7 @@ if (pErr) throw pErr;
 const providerId = (code) => providers.find((p) => p.short_code === code)?.id;
 
 const USERS = [
+  { env: "ADMIN", email: "admin.test@example.com", full_name: "TEST Admin", role: "dict_admin" },
   { env: "ENGINEER", email: "engineer.test@example.com", full_name: "TEST Engineer", role: "dict_engineer" },
   { env: "VIEWER", email: "viewer.test@example.com", full_name: "TEST Viewer", role: "viewer" },
   { env: "PROVIDER_ALPHA", email: "provider.alpha@example.com", full_name: "TEST Alpha NOC", role: "provider", provider: "ATT" },

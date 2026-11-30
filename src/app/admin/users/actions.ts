@@ -109,3 +109,36 @@ export async function setActiveAction(formData: FormData): Promise<void> {
   await admin.auth.admin.updateUserById(userId, { ban_duration: active ? "none" : "876000h" });
   revalidatePath("/admin/users");
 }
+
+/** Edit a user's name, role, company or province (admin only). */
+export async function updateUserAction(_prev: { error?: string; ok?: string }, formData: FormData): Promise<{ error?: string; ok?: string }> {
+  let me;
+  try {
+    me = await requireAdmin();
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  const id = text(formData, "id");
+  const fullName = text(formData, "full_name");
+  const role = text(formData, "role");
+  const providerId = text(formData, "provider_id");
+  const province = text(formData, "province");
+  if (!isUuid(id)) return { error: "Unknown user." };
+  if (!fullName) return { error: "Enter the full name." };
+  if (!isRole(role)) return { error: "Choose a role." };
+  if (role === "provider" && !isUuid(providerId)) return { error: "Choose the provider company." };
+  if (id === me.id && role !== "dict_admin") return { error: "You cannot remove your own admin role." };
+
+  const { error } = await getSupabaseAdmin()
+    .from("profiles")
+    .update({
+      full_name: fullName,
+      role,
+      provider_id: role === "provider" ? providerId : null,
+      province: role === "provider" ? null : province || null,
+    })
+    .eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/admin/users");
+  return { ok: `${fullName} saved.` };
+}
