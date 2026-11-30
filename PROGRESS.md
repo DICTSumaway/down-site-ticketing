@@ -29,6 +29,7 @@ need the old conversation.
 - "Ticket cancelled" email (migration `20261130142805`): To provider NOC, CC AM (L2+) / management (L3) + DICT CCs, with the reason, same conversation.
 - UI: left sidebar menu (icons, Tickets/Admin groups, collapsible, phone drawer), Admin tiles with icons, compact Users table actions. Joshua approved (2026-11-30).
 - Monitoring page (/monitoring, DICT roles only): field guide Part 5 — flow, quick links, cloud tools, 24 monitored contracts, daily/monthly checklists (ticks in browser). Data in src/lib/monitoring/data.ts. Go-live (email Live) postponed by Joshua.
+- Dashboard: Sites online now (offline = site with an unfinished ticket), online % tiles + bar, tables per province and per contract (src/lib/dashboard/online.ts, unit-tested). Providers see only their own sites (RLS).
 - `.env.test.local` went missing once; `npm run test-users:seed` recreates it.
 - Joshua may delete `.env.prod.local` (prod secret key, no longer needed).
 - NEXT (in order): 1) set up SMTP in Vercel + redirect test, then Live; 2) Admin → Users → "Resend activation email to all not activated"; 3) fill email gaps if known; 4) test auto emails in redirect mode (docs/GO-LIVE.md "Switching email on").
