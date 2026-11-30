@@ -118,7 +118,12 @@ export function ImportWizard() {
       <section className="card space-y-3">
         <h2 className="card-title">1 · Choose the CSV file</h2>
         <div className="flex flex-wrap items-center gap-3">
-          <input type="file" accept=".csv,text/csv" onChange={(e) => onFile(e.target.files?.[0])} className="text-sm" />
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            onChange={(e) => onFile(e.target.files?.[0])}
+            className="text-sm file:mr-3 file:cursor-pointer file:rounded-full file:border-0 file:bg-navy file:px-5 file:py-2 file:font-semibold file:text-white hover:file:bg-navy2"
+          />
           <a
             className="link text-sm"
             href={`data:text/csv;charset=utf-8,${encodeURIComponent(TEMPLATE)}`}
