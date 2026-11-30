@@ -128,3 +128,23 @@ export async function importSitesAction(
     return { fatal: friendly((e as Error).message) };
   }
 }
+
+/** Admin → Sites: delete a site for good. Refused when the site has any ticket (deactivate it instead). */
+export async function deleteSiteAction(_p: SaveState, fd: FormData): Promise<SaveState> {
+  const denied = await adminOnly();
+  if (denied) return { error: denied };
+  const id = text(fd, "id");
+  if (!isUuid(id)) return { error: "Unknown site." };
+  const supabase = await createSupabaseServer();
+  const { count } = await supabase.from("tickets").select("id", { count: "exact", head: true }).eq("site_id", id);
+  if ((count ?? 0) > 0) {
+    return { error: `This site has ${count} ticket(s), so it cannot be deleted. Untick "Active" instead to hide it.` };
+  }
+  const { data, error } = await supabase.from("sites").delete().eq("id", id).select("site_code");
+  if (error) {
+    return { error: /foreign key/i.test(error.message) ? "This site has tickets; untick Active instead." : error.message };
+  }
+  if (!data?.length) return { error: "Nothing deleted (site not found or not allowed)." };
+  revalidatePath("/admin/sites");
+  return { ok: `Site ${data[0].site_code} deleted.` };
+}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DeleteSiteButton } from "./DeleteSiteButton";
 import { REGION3_PROVINCES } from "@/lib/admin/site-import";
 import { requireRole } from "@/lib/auth";
 import { createSupabaseServer } from "@/lib/supabase/server";
@@ -34,6 +35,7 @@ export default async function SitesAdminPage({ searchParams }: PageProps<"/admin
   const q = (one(sp.q) ?? "").replace(/[,()%*\\"']/g, " ").trim().slice(0, 60);
   const province = one(sp.province);
   const provider = one(sp.provider);
+  const contract = one(sp.contract);
   const show = one(sp.show) ?? "active";
   const page = Math.max(1, Number(one(sp.page) ?? 1) || 1);
   const editId = one(sp.edit);
@@ -47,6 +49,7 @@ export default async function SitesAdminPage({ searchParams }: PageProps<"/admin
   if (q) query = query.or(`site_code.ilike.%${q}%,site_name.ilike.%${q}%,municipality.ilike.%${q}%`);
   if (province) query = query.eq("province", province);
   if (provider && isUuid(provider)) query = query.eq("provider_id", provider);
+  if (contract && isUuid(contract)) query = query.eq("contract_id", contract);
   if (show === "active") query = query.eq("active", true);
   if (show === "inactive") query = query.eq("active", false);
 
@@ -67,6 +70,7 @@ export default async function SitesAdminPage({ searchParams }: PageProps<"/admin
     if (q) p.set("q", q);
     if (province) p.set("province", province);
     if (provider) p.set("provider", provider);
+    if (contract) p.set("contract", contract);
     if (show !== "active") p.set("show", show);
     for (const [k, v] of Object.entries(extra)) p.set(k, String(v));
     return `/admin/sites?${p}`;
@@ -177,6 +181,17 @@ export default async function SitesAdminPage({ searchParams }: PageProps<"/admin
           </select>
         </label>
         <label className="field">
+          <span className="field-label">Contract</span>
+          <select name="contract" defaultValue={contract ?? ""} className="input">
+            <option value="">All</option>
+            {((cons ?? []) as unknown as { id: string; name: string; provider: { short_code: string } | null }[]).map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} ({c.provider?.short_code ?? "?"})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
           <span className="field-label">Show</span>
           <select name="show" defaultValue={show} className="input">
             <option value="active">Active</option>
@@ -218,10 +233,12 @@ export default async function SitesAdminPage({ searchParams }: PageProps<"/admin
                   <td>{s.provider?.short_code ?? "—"}</td>
                   <td className="text-xs">{s.contract?.name ?? "—"}</td>
                   <td>{s.active ? <span className="pill p-ok">Active</span> : <span className="pill p-mut">Inactive</span>}</td>
-                  <td>
+                  <td className="whitespace-nowrap">
                     <Link href={keep({ edit: s.id, page })} className="link text-sm">
                       Edit
                     </Link>
+                    <span className="mx-1.5 text-line">|</span>
+                    <DeleteSiteButton id={s.id} code={s.site_code} />
                   </td>
                 </tr>
               ))}
