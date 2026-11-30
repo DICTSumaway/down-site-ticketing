@@ -52,7 +52,7 @@ export function activationEmail(r: Recipient, link: string): { subject: string; 
   const lines = [
     `Good day${r.fullName ? `, ${r.fullName}` : ""}.`,
     "",
-    "An account was created for you in the DICT Region III Free Wi-Fi Down-Site Ticketing System" +
+    "An account was created for you in the DICT Region 3 - NOC Monitoring Ticketing System (Free Wi-Fi)" +
       (r.company ? ` for ${r.company}.` : "."),
     "",
     "STEP 1 — Set your password (this link works ONCE and expires in 24 hours):",
@@ -84,7 +84,7 @@ export function activationEmail(r: Recipient, link: string): { subject: string; 
     "",
     "DICT Region III · Free Public Internet Access Program",
   );
-  return { subject: "Your DICT R3 Down-Site Ticketing account — set your password", text: lines.join("\n") };
+  return { subject: "Your DICT Region 3 - NOC Monitoring Ticketing account — set your password", text: lines.join("\n") };
 }
 
 /** Make a fresh one-time link for each person and email it (or hand it back, in log mode). Never throws. */

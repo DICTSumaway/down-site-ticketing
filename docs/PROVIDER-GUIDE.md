@@ -1,4 +1,4 @@
-# DICT R3 Down-Site Ticketing System — Quick Guide for Service Providers
+# DICT Region 3 - NOC Monitoring Ticketing — Quick Guide for Service Providers
 
 **Website:** https://down-site-ticketing.vercel.app
 

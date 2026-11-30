@@ -55,7 +55,7 @@ export function toCsv(report: MonthlyReport): string {
 /** Excel workbook: Sites, By provider, By contract, By province, Breached sites, Bands. */
 export async function toXlsx(report: MonthlyReport): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "DICT R3 Down-Site Ticketing";
+  wb.creator = "DICT Region 3 - NOC Monitoring Ticketing";
   wb.created = new Date();
   const title = `Monthly downtime report: ${monthLabel(report.month)} (Asia/Manila)`;
 
