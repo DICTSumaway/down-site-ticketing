@@ -3,8 +3,8 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 
 /**
  * Makes a one-time "set your password" link for an existing account, WITHOUT sending any email.
- * The admin copies the link and sends it to the person (Gmail, Viber...). It expires after about 1 hour
- * (Supabase's email link lifetime) and works only once.
+ * The admin copies the link and sends it to the person (Gmail, Viber...). It expires after the Supabase
+ * "Email OTP Expiration" (set to 24 hours in production) and works only once.
  */
 export async function makePasswordLink(email: string): Promise<string> {
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";

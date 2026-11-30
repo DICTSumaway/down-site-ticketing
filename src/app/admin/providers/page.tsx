@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { saveProviderAction } from "../master-actions";
+import { ProviderLoginsButton } from "../users/ActivationButtons";
 import { ActiveBox, Field, SaveForm } from "../SaveForm";
 
 export const instant = false;
@@ -22,14 +23,23 @@ export default async function ProvidersPage({ searchParams }: PageProps<"/admin/
   const sp = await searchParams;
   const editId = typeof sp.edit === "string" ? sp.edit : null;
   const supabase = await createSupabaseServer();
-  const [{ data }, { data: siteRows }] = await Promise.all([
+  const [{ data }, { data: siteRows }, { data: profileRows }] = await Promise.all([
     supabase.from("providers").select("*").order("name"),
     supabase.from("sites").select("provider_id").eq("active", true),
+    supabase.from("profiles").select("email"),
   ]);
   const providers = (data ?? []) as P[];
   const siteCount = new Map<string, number>();
   for (const s of siteRows ?? []) siteCount.set(s.provider_id, (siteCount.get(s.provider_id) ?? 0) + 1);
   const edit = providers.find((p) => p.id === editId) ?? null;
+  const hasLogin = new Set((profileRows ?? []).map((r) => String(r.email).toLowerCase()));
+  const missingLogins = new Set(
+    providers
+      .filter((p) => p.active)
+      .flatMap((p) => [p.noc_email, p.account_manager_email, p.management_email])
+      .map((e) => (e ?? "").trim().toLowerCase())
+      .filter((e) => e && !hasLogin.has(e)),
+  ).size;
 
   return (
     <div className="space-y-5">
@@ -41,6 +51,21 @@ export default async function ProvidersPage({ searchParams }: PageProps<"/admin/
         <h1>Providers</h1>
         <p>ISPs and service providers. The three email addresses receive the escalation emails (SPEC Section 4).</p>
       </div>
+
+      <section className="card space-y-3">
+        <div>
+          <h2 className="card-title">Provider logins</h2>
+          <div className="card-sub">
+            Creates a login for every L1 / L2 / L3 email above that has none yet ({missingLogins}), and emails each
+            person a one-time set-password link (follows the email mode in Settings). See who has not activated yet in{" "}
+            <Link href="/admin/users" className="link">
+              Users
+            </Link>
+            .
+          </div>
+        </div>
+        <ProviderLoginsButton missing={missingLogins} />
+      </section>
 
       <section className="card">
         <h2 className="card-title">{edit ? `Edit ${edit.name}` : "Add a provider"}</h2>

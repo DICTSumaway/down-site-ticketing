@@ -23,7 +23,10 @@ need the old conversation.
 - Users created by Joshua (prod: 5 admin, 4 engineer, 1 viewer, no provider logins yet).
 - Every email now always CCs all active admins + assigned engineer (migration `20261130124040`, applied to TEST; Joshua pushes to prod).
 - Flaky: running the full `test:rls` can rarely fail the redirect-dispatch tests (other test files' emails land in the brief redirect window); re-run passes.
-- NEXT (in order): 1) Joshua runs `npx supabase db push --linked`; 2) fill email gaps if known; 3) test auto emails in redirect mode (docs/GO-LIVE.md "Switching email on").
+- Provider logins created (script, now removed): 23 provider accounts; 29 accounts not activated (prod, 2026-11-30).
+- Account activation emails built: new user form tick box, Admin → Providers "Create logins & email links", Admin → Users "Not activated" status + "Resend activation email" (one / all). Same log/redirect/live switches as ticket emails; email_log event `account_activation` (link not stored). Code: `src/lib/email/account.ts`, `src/lib/users-admin.ts`.
+- Joshua may delete `.env.prod.local` (prod secret key, no longer needed).
+- NEXT (in order): 1) set up SMTP in Vercel + redirect test, then Live; 2) Admin → Users → "Resend activation email to all not activated"; 3) fill email gaps if known; 4) test auto emails in redirect mode (docs/GO-LIVE.md "Switching email on").
 - Unconfirmed: PDF says "Network Monitoring", template says "Networking Monitoring".
 
 ## Open items / decisions waiting

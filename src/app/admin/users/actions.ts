@@ -6,11 +6,19 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { isUuid } from "@/lib/tickets/queries";
 import { isRole } from "@/lib/tickets/rules";
 import { makePasswordLink } from "@/lib/users";
+import { sendActivationEmails, type ActivationResult } from "@/lib/email/account";
+import { createAccount, notActivatedIds } from "@/lib/users-admin";
 
 // These actions use the ADMIN (secret key) client, so the first thing each one does is
 // confirm that the person calling it is an active dict_admin.
 
-export type UserActionState = { error?: string; link?: string; forEmail?: string; message?: string };
+export type UserActionState = {
+  error?: string;
+  link?: string;
+  forEmail?: string;
+  message?: string;
+  results?: ActivationResult[];
+};
 
 function text(formData: FormData, name: string): string {
   const v = formData.get(name);
@@ -42,42 +50,75 @@ export async function createUserAction(_prev: UserActionState, formData: FormDat
   if (!isRole(role)) return { error: "Choose a role." };
   if (role === "provider" && !isUuid(providerId)) return { error: "Choose the provider company." };
 
-  const admin = getSupabaseAdmin();
+  const made = await createAccount({ fullName, email, role, providerId: role === "provider" ? providerId : null, province });
+  if ("error" in made) return { error: made.error };
+  revalidatePath("/admin/users");
 
-  // 1. Create the login account (email marked as confirmed; no email is sent; no password yet).
-  const { data: created, error: createError } = await admin.auth.admin.createUser({
-    email,
-    email_confirm: true,
-    user_metadata: { full_name: fullName },
-  });
-  if (createError || !created.user) {
-    const msg = createError?.message ?? "Could not create the account.";
-    return { error: /already/i.test(msg) ? "An account with this email already exists." : msg };
+  // Email the set-password link (follows the email switches), or just show it.
+  if (formData.get("send_email") === "on") {
+    const company = role === "provider" ? (await providerName(providerId)) : null;
+    const results = await sendActivationEmails([{ email, fullName, role, company }]);
+    return { message: `Account created for ${fullName}.`, results };
   }
-
-  // 2. Create the profile (role and company). If this fails, remove the half-made account.
-  const { error: profileError } = await admin.from("profiles").insert({
-    id: created.user.id,
-    full_name: fullName,
-    email,
-    role,
-    provider_id: role === "provider" ? providerId : null,
-    province: province || null,
-  });
-  if (profileError) {
-    await admin.auth.admin.deleteUser(created.user.id);
-    return { error: profileError.message };
-  }
-
-  // 3. One-time "set your password" link for the admin to send.
   try {
     const link = await makePasswordLink(email);
-    revalidatePath("/admin/users");
     return { link, forEmail: email, message: `Account created for ${fullName}.` };
   } catch (e) {
-    revalidatePath("/admin/users");
     return { error: `Account created, but the link failed: ${(e as Error).message}. Use "New password link".` };
   }
+}
+
+async function providerName(id: string | null): Promise<string | null> {
+  if (!id) return null;
+  const { data } = await getSupabaseAdmin().from("providers").select("name").eq("id", id).maybeSingle();
+  return data?.name ?? null;
+}
+
+type ProfileForEmail = { id: string; email: string; full_name: string; role: string; provider: { name: string } | null };
+
+async function emailProfiles(rows: ProfileForEmail[]) {
+  return sendActivationEmails(
+    rows.map((r) => ({ email: r.email, fullName: r.full_name, role: r.role, company: r.provider?.name ?? null })),
+  );
+}
+
+/** Resend the activation email to ONE person who has not set a password / signed in yet. */
+export async function resendActivationAction(_prev: UserActionState, formData: FormData): Promise<UserActionState> {
+  try {
+    await requireAdmin();
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  const id = text(formData, "user_id");
+  if (!isUuid(id)) return { error: "Unknown user." };
+  const { data, error } = await getSupabaseAdmin()
+    .from("profiles")
+    .select("id, email, full_name, role, active, provider:providers ( name )")
+    .eq("id", id)
+    .single();
+  if (error || !data) return { error: error?.message ?? "Unknown user." };
+  if (!data.active) return { error: "This user is deactivated. Reactivate first." };
+  return { results: await emailProfiles([data as unknown as ProfileForEmail]) };
+}
+
+/** Resend the activation email to EVERY active user who has not signed in yet. */
+export async function resendAllActivationAction(_prev: UserActionState, _formData: FormData): Promise<UserActionState> {
+  try {
+    await requireAdmin();
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  const pending = await notActivatedIds();
+  if (pending.size === 0) return { message: "Everyone has already activated their account." };
+  const { data, error } = await getSupabaseAdmin()
+    .from("profiles")
+    .select("id, email, full_name, role, provider:providers ( name )")
+    .eq("active", true)
+    .in("id", [...pending])
+    .order("full_name");
+  if (error) return { error: error.message };
+  const rows = (data ?? []) as unknown as ProfileForEmail[];
+  return { message: `${rows.length} activation email(s) processed.`, results: await emailProfiles(rows) };
 }
 
 export async function passwordLinkAction(_prev: UserActionState, formData: FormData): Promise<UserActionState> {
@@ -141,4 +182,62 @@ export async function updateUserAction(_prev: { error?: string; ok?: string }, f
   if (error) return { error: error.message };
   revalidatePath("/admin/users");
   return { ok: `${fullName} saved.` };
+}
+
+/**
+ * Admin → Providers: create a provider login for every L1 / L2 / L3 email that has none yet,
+ * then email each NEW person their set-password link (follows the email switches).
+ */
+export async function createProviderLoginsAction(_prev: UserActionState, _formData: FormData): Promise<UserActionState> {
+  try {
+    await requireAdmin();
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  const admin = getSupabaseAdmin();
+  const [{ data: provs, error: pErr }, { data: profs, error: uErr }] = await Promise.all([
+    admin.from("providers").select("id, name, noc_email, account_manager_email, management_email").eq("active", true).order("name"),
+    admin.from("profiles").select("email"),
+  ]);
+  if (pErr || uErr) return { error: (pErr ?? uErr)!.message };
+  const existing = new Set((profs ?? []).map((p) => String(p.email).toLowerCase()));
+
+  const LEVELS = [
+    ["noc_email", "L1 NOC"],
+    ["account_manager_email", "L2 Account Manager"],
+    ["management_email", "L3 Management"],
+  ] as const;
+  const wanted = new Map<string, { providerId: string; company: string; levels: string[] }>();
+  const notes: string[] = [];
+  for (const p of provs ?? []) {
+    for (const [col, label] of LEVELS) {
+      const email = String(p[col] ?? "").trim().toLowerCase();
+      if (!email || existing.has(email)) continue;
+      const prev = wanted.get(email);
+      if (prev && prev.providerId !== p.id) {
+        notes.push(`${email} is listed under two companies; skipped. Fix it in the provider list.`);
+        wanted.delete(email);
+        existing.add(email); // do not re-add for a third company
+      } else if (prev) prev.levels.push(label);
+      else wanted.set(email, { providerId: p.id, company: p.name, levels: [label] });
+    }
+  }
+  if (wanted.size === 0) {
+    return { message: notes.length ? notes.join(" ") : "Every provider email already has a login. Nothing to do." };
+  }
+
+  const created: { email: string; fullName: string; company: string }[] = [];
+  const failed: ActivationResult[] = [];
+  for (const [email, w] of wanted) {
+    const fullName = `${w.company} (${w.levels.join(" + ")})`;
+    const r = await createAccount({ fullName, email, role: "provider", providerId: w.providerId });
+    if ("error" in r) failed.push({ email, outcome: "failed", note: `Account not created: ${r.error}` });
+    else created.push({ email, fullName, company: w.company });
+  }
+  revalidatePath("/admin/users");
+  const results = await sendActivationEmails(created.map((c) => ({ ...c, role: "provider" })));
+  return {
+    message: [`${created.length} provider login(s) created.`, ...notes].join(" "),
+    results: [...results, ...failed],
+  };
 }

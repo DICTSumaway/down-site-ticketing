@@ -14,7 +14,7 @@ export function CopyLink({ link, forEmail }: { link: string; forEmail?: string }
             for <b>{forEmail}</b>
           </>
         ) : null}
-        . Send it to the person yourself. It works once and expires in about 1 hour.
+        . Send it to the person yourself. It works once and expires in 24 hours (Supabase setting).
       </p>
       <div className="flex flex-wrap gap-2">
         <input readOnly value={link} className="input flex-1 font-mono text-xs" onFocus={(e) => e.target.select()} />

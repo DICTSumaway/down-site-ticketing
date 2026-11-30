@@ -4,7 +4,10 @@ import { createSupabaseServer } from "@/lib/supabase/server";
 import { listProviders, listProvinces } from "@/lib/tickets/queries";
 import type { Role } from "@/lib/tickets/rules";
 import { formatManila } from "@/lib/time";
+import { effectiveAccountEmailMode } from "@/lib/email/account";
+import { notActivatedIds } from "@/lib/users-admin";
 import { setActiveAction } from "./actions";
+import { ResendActivationButton, ResendAllButton } from "./ActivationButtons";
 import { EditUserForm } from "./EditUserForm";
 import { NewUserForm } from "./NewUserForm";
 import { PasswordLinkButton } from "./PasswordLinkButton";
@@ -45,9 +48,19 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
     listProviders(),
     listProvinces(),
   ]);
+  const [pending, emailMode] = await Promise.all([notActivatedIds(), effectiveAccountEmailMode()]);
   if (error) throw new Error(error.message);
   const users = data ?? [];
   const editUser = users.find((u) => u.id === editId) ?? null;
+  const notActivated = users.filter((u) => u.active && pending.has(u.id));
+  const modeText =
+    emailMode.mode === "live" && emailMode.smtp
+      ? "LIVE: activation emails go to the person."
+      : emailMode.mode === "redirect" && emailMode.smtp
+        ? `REDIRECT: activation emails go only to the test address (${emailMode.testAddress || "not set"}).`
+        : emailMode.smtp
+          ? "LOG: nothing is emailed; the link is shown on screen for you to copy and send."
+          : "Email is not set up on this server (SMTP): the link is shown on screen for you to copy and send.";
 
   return (
     <div className="space-y-5">
@@ -58,8 +71,8 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
         <span className="badge">FPIAP · DICT REGION 3</span>
         <h1>Users</h1>
         <p>
-          Accounts are invite-only. Add a person, then copy the one-time link and send it to them yourself. No email
-          is sent by the system.
+          Accounts are invite-only. When you add a person, the system emails them a one-time link to set their
+          password. Email now: <b>{modeText}</b>
         </p>
       </div>
 
@@ -68,6 +81,17 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
       ) : (
         <NewUserForm providers={providers} provinces={provinces} />
       )}
+
+      <section className="card space-y-3">
+        <div>
+          <h2 className="card-title">Not activated yet ({notActivated.length})</h2>
+          <div className="card-sub">
+            Active users who have never signed in (they have not used their set-password link). A new email makes their
+            older link stop working.
+          </div>
+        </div>
+        <ResendAllButton count={notActivated.length} />
+      </section>
 
       <section className="card">
         <h2 className="card-title">All users ({users.length})</h2>
@@ -96,13 +120,22 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                     <span className={`pill ${ROLE_PILL[u.role]}`}>{ROLE_LABELS[u.role]}</span>
                   </td>
                   <td>{u.provider?.name ?? u.province ?? "—"}</td>
-                  <td>{u.active ? <span className="pill p-ok">Active</span> : <span className="pill p-mut">Inactive</span>}</td>
+                  <td>
+                    {!u.active ? (
+                      <span className="pill p-mut">Inactive</span>
+                    ) : pending.has(u.id) ? (
+                      <span className="pill p-warn">Not activated</span>
+                    ) : (
+                      <span className="pill p-ok">Active</span>
+                    )}
+                  </td>
                   <td className="whitespace-nowrap">{formatManila(u.created_at)}</td>
                   <td>
                     <div className="flex flex-wrap items-start gap-2">
                       <Link href={`/admin/users?edit=${u.id}`} className="btn btn-ghost !px-3 !py-1 text-xs">
                         Edit
                       </Link>
+                      {u.active && pending.has(u.id) && <ResendActivationButton userId={u.id} />}
                       {u.active && <PasswordLinkButton email={u.email} />}
                       {u.id !== me.id && (
                         <form action={setActiveAction}>

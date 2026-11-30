@@ -1,0 +1,101 @@
+"use client";
+
+import { useActionState } from "react";
+import type { ActivationResult } from "@/lib/email/account";
+import {
+  createProviderLoginsAction,
+  resendActivationAction,
+  resendAllActivationAction,
+  type UserActionState,
+} from "./actions";
+import { CopyLink } from "./CopyLink";
+
+const OUTCOME: Record<ActivationResult["outcome"], { pill: string; text: string }> = {
+  emailed: { pill: "p-ok", text: "Emailed" },
+  redirected: { pill: "p-info", text: "Sent to test address" },
+  link_only: { pill: "p-warn", text: "Not emailed: copy link" },
+  failed: { pill: "p-bad", text: "Failed" },
+};
+
+/** What happened for each person: emailed, or a link to copy. */
+export function ActivationResults({ results }: { results?: ActivationResult[] }) {
+  if (!results?.length) return null;
+  return (
+    <ul className="m-0 list-none space-y-2 p-0">
+      {results.map((r) => (
+        <li key={r.email} className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className={`pill ${OUTCOME[r.outcome].pill}`}>{OUTCOME[r.outcome].text}</span>
+            <b>{r.email}</b>
+            {r.note && <span className="text-muted">{r.note}</span>}
+          </div>
+          {r.link && r.outcome !== "emailed" && <CopyLink link={r.link} forEmail={r.email} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Feedback({ state }: { state: UserActionState }) {
+  return (
+    <>
+      {state.error && <p className="alert-error m-0 text-xs">{state.error}</p>}
+      {state.message && <p className="m-0 text-sm font-semibold text-ok">{state.message}</p>}
+      <ActivationResults results={state.results} />
+    </>
+  );
+}
+
+/** Per-user button, shown while the person has not activated their account. */
+export function ResendActivationButton({ userId }: { userId: string }) {
+  const [state, formAction, pending] = useActionState<UserActionState, FormData>(resendActivationAction, {});
+  return (
+    <div className="flex flex-col gap-2">
+      <form action={formAction}>
+        <input type="hidden" name="user_id" value={userId} />
+        <button disabled={pending} className="btn btn-primary !px-3 !py-1 text-xs">
+          {pending ? "Sending…" : "Resend activation email"}
+        </button>
+      </form>
+      <Feedback state={state} />
+    </div>
+  );
+}
+
+export function ResendAllButton({ count }: { count: number }) {
+  const [state, formAction, pending] = useActionState<UserActionState, FormData>(resendAllActivationAction, {});
+  return (
+    <div className="space-y-3">
+      <form
+        action={formAction}
+        onSubmit={(e) => {
+          if (!confirm(`Send a new activation email to all ${count} user(s) who have not activated yet?`)) e.preventDefault();
+        }}
+      >
+        <button disabled={pending || count === 0} className="btn btn-primary">
+          {pending ? "Sending…" : `Resend activation email to all not activated (${count})`}
+        </button>
+      </form>
+      <Feedback state={state} />
+    </div>
+  );
+}
+
+export function ProviderLoginsButton({ missing }: { missing: number }) {
+  const [state, formAction, pending] = useActionState<UserActionState, FormData>(createProviderLoginsAction, {});
+  return (
+    <div className="space-y-3">
+      <form
+        action={formAction}
+        onSubmit={(e) => {
+          if (!confirm(`Create ${missing} provider login(s) and email each person their set-password link?`)) e.preventDefault();
+        }}
+      >
+        <button disabled={pending || missing === 0} className="btn btn-primary">
+          {pending ? "Creating and emailing…" : `Create logins & email links (${missing})`}
+        </button>
+      </form>
+      <Feedback state={state} />
+    </div>
+  );
+}
