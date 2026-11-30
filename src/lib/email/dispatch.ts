@@ -32,6 +32,7 @@ type QueuedRow = {
   cc_addresses: string[];
   subject: string;
   body: string;
+  attachment_paths?: string[];
 };
 
 export async function dispatchQueued(opts: {
@@ -61,7 +62,13 @@ export async function dispatchQueued(opts: {
       continue;
     }
     try {
-      const res = await opts.transport.send({ to, cc, subject: r.subject, text: r.body });
+      // Attach stored files (e.g. the Incident Management Report PDF); a missing file is skipped.
+      const attachments = [];
+      for (const path of r.attachment_paths ?? []) {
+        const { data } = await opts.admin.storage.from("ticket-files").download(path);
+        if (data) attachments.push({ filename: path.split("/").pop() ?? "attachment", content: new Uint8Array(await data.arrayBuffer()) });
+      }
+      const res = await opts.transport.send({ to, cc, subject: r.subject, text: r.body, attachments });
       await opts.admin.rpc("mark_email_result", { p_id: r.id, p_ok: true, p_message_id: res.messageId });
       sent++;
     } catch (e) {

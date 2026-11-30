@@ -12,13 +12,19 @@ export default async function NewTicketPage() {
   const nowInput = toManilaInputValue(new Date());
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-4xl">
       <div className="page-top">
         <span className="badge">FPIAP · DICT REGION 3</span>
         <h1>New ticket</h1>
         <p>Report a Free Wi-Fi site that is down. Provider and contract come from the site.</p>
       </div>
-      <NewTicketForm sites={sites} engineers={engineers} defaultEngineerId={user.id} defaultDownSince={nowInput} />
+      <NewTicketForm
+        sites={sites}
+        engineers={engineers}
+        defaultEngineerId={user.id}
+        defaultDownSince={nowInput}
+        preparedBy={user.fullName}
+      />
     </div>
   );
 }

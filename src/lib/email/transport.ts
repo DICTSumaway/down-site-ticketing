@@ -4,7 +4,8 @@
  */
 import nodemailer from "nodemailer";
 
-export type OutgoingEmail = { to: string[]; cc: string[]; subject: string; text: string };
+export type EmailAttachment = { filename: string; content: Uint8Array };
+export type OutgoingEmail = { to: string[]; cc: string[]; subject: string; text: string; attachments?: EmailAttachment[] };
 export type SendResult = { messageId: string };
 
 export interface EmailTransport {
@@ -47,6 +48,7 @@ export function createSmtpTransport(cfg: SmtpConfig): EmailTransport {
         cc: msg.cc.length ? msg.cc.join(", ") : undefined,
         subject: msg.subject,
         text: msg.text,
+        attachments: (msg.attachments ?? []).map((a) => ({ filename: a.filename, content: Buffer.from(a.content) })),
       });
       return { messageId: String(info.messageId ?? "") };
     },

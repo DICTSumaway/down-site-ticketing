@@ -2,13 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { kickDispatch } from "@/lib/email/server";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/tickets/queries";
 import { ISSUE_CATEGORIES, canComment, canOpenTickets, canReview, isStatus } from "@/lib/tickets/rules";
 import { missingForClosure, type UploadedFile } from "@/lib/tickets/uploads";
+import { createClosureReport, createOpeningReport } from "@/lib/reports/incident-report-server";
 import { manilaInputToUtcIso } from "@/lib/time";
 
 // Server actions can be called directly (not only from our buttons), so each one checks who is
@@ -33,7 +33,8 @@ function sendQueuedEmailsLater() {
   });
 }
 
-export async function createTicketAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+/** Step 1 of opening a ticket. The email waits for step 2 (finishTicketAction) to add the PDF. */
+export async function openTicketAction(formData: FormData): Promise<ActionState & { id?: string }> {
   const user = await signedInUser();
   if (!user) return { error: "Please sign in again." };
   if (!canOpenTickets(user.role)) return { error: "Only DICT engineers can open tickets." };
@@ -64,10 +65,35 @@ export async function createTicketAction(_prev: ActionState, formData: FormData)
     p_assigned_engineer_id: engineerId || null,
   });
   if (error) return { error: error.message };
-  sendQueuedEmailsLater();
-
   revalidatePath("/tickets");
-  redirect(`/tickets/${(data as { id: string }).id}`);
+  return { ok: true, id: (data as { id: string }).id };
+}
+
+/**
+ * Step 2: attach the photos the browser uploaded, make the Incident Management Report PDF
+ * (DICT template), attach it to the ticket and to the waiting "ticket opened" email, then send.
+ * If the PDF fails the ticket stays open and the email goes out without it after 15 minutes.
+ */
+export async function finishTicketAction(ticketId: string, photos: UploadedFile[]): Promise<ActionState> {
+  const user = await signedInUser();
+  if (!user || !canOpenTickets(user.role)) return { error: "Please sign in again." };
+  if (!isUuid(ticketId)) return { error: "Unknown ticket." };
+  const supabase = await createSupabaseServer();
+  let warning: string | undefined;
+  try {
+    const files = (photos ?? []).filter((p) => p.kind === "outage_photo").slice(0, 8);
+    if (files.length) {
+      const { error } = await supabase.rpc("attach_ticket_files", { p_ticket_id: ticketId, p_files: files });
+      if (error) throw new Error(error.message);
+    }
+    await createOpeningReport(supabase, ticketId);
+  } catch (e) {
+    warning = `The ticket is open, but the incident report PDF could not be made: ${(e as Error).message}`;
+  }
+  sendQueuedEmailsLater();
+  revalidatePath(`/tickets/${ticketId}`);
+  revalidatePath("/dashboard");
+  return warning ? { error: warning } : { ok: true };
 }
 
 export async function changeStatusAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -164,7 +190,7 @@ export async function submitClosureAction(p: ClosurePayload): Promise<ActionStat
   if (tooLong) return { error: "Answers are limited to 4000 characters each." };
 
   const supabase = await createSupabaseServer();
-  const { error } = await supabase.rpc("submit_closure_request", {
+  const { data: req, error } = await supabase.rpc("submit_closure_request", {
     p_ticket_id: p.ticketId,
     p_restored_at: restoredAt,
     p_problem_found: p.problemFound,
@@ -177,6 +203,11 @@ export async function submitClosureAction(p: ClosurePayload): Promise<ActionStat
     p_files: p.files,
   });
   if (error) return { error: error.message };
+  try {
+    await createClosureReport(supabase, p.ticketId, (req as { id: string }).id);
+  } catch (e) {
+    console.error("[report] closure PDF failed:", e); // email still goes out after 15 minutes
+  }
   sendQueuedEmailsLater();
 
   revalidatePath(`/tickets/${p.ticketId}`);
@@ -198,6 +229,26 @@ export async function reviewClosureAction(_prev: ActionState, formData: FormData
   if (decision === "reject" && !reason) return { error: "A reason is required to reject." };
 
   const supabase = await createSupabaseServer();
+  if (decision === "approve") {
+    // Rule: no Incident Management Report PDF on this closure request → the ticket stays open.
+    const hasPdf = async () => {
+      const { count } = await supabase
+        .from("attachments")
+        .select("id", { count: "exact", head: true })
+        .eq("closure_request_id", requestId)
+        .eq("kind", "incident_report");
+      return (count ?? 0) > 0;
+    };
+    if (!(await hasPdf())) {
+      try {
+        await createClosureReport(supabase, ticketId, requestId);
+      } catch {
+        // checked again below
+      }
+      if (!(await hasPdf()))
+        return { error: "No Incident Management Report PDF for this closure request, so the ticket stays open. Try again, or ask the provider to resubmit." };
+    }
+  }
   const { error } = await supabase.rpc("review_closure_request", {
     p_request_id: requestId,
     p_approve: decision === "approve",

@@ -5,7 +5,7 @@ import { loadMonthlyReport, type SiteRow } from "@/lib/reports/load";
 import { currentManilaMonth, monthLabel } from "@/lib/reports/monthly";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { MONTHLY_ALLOWANCE_MINUTES } from "@/lib/tickets/downtime";
-import { listTickets } from "@/lib/tickets/queries";
+import { getIncidentReportLinks, listTickets } from "@/lib/tickets/queries";
 import type { Ticket } from "@/lib/tickets/types";
 import { formatDuration, formatManila, minutesBetween } from "@/lib/time";
 
@@ -55,6 +55,18 @@ export default async function DashboardPage() {
     supabase.from("closure_requests").select("ticket_id, submitted_at").eq("status", "pending"),
   ]);
   const submittedAt = new Map((pendingRes.data ?? []).map((p) => [p.ticket_id as string, p.submitted_at as string]));
+
+  const pdfLinks = await getIncidentReportLinks(active.map((t) => t.id));
+  const pdfLink = (id: string) => {
+    const url = pdfLinks.get(id);
+    return url ? (
+      <a href={url} target="_blank" rel="noreferrer" className="link text-[13px]">
+        📄 PDF
+      </a>
+    ) : (
+      <span className="pill p-bad">no PDF</span>
+    );
+  };
 
   const openUnack = active.filter((t) => t.status === "OPEN");
   const pending = active.filter((t) => t.status === "PENDING_VERIFICATION");
@@ -108,7 +120,7 @@ export default async function DashboardPage() {
                         <Link href={`/tickets/${t.id}`} className="link font-mono text-[13px]">
                           {t.ticket_no}
                         </Link>{" "}
-                        <span className="text-sm">{t.site.site_name}</span>
+                        <span className="text-sm">{t.site.site_name}</span> {pdfLink(t.id)}
                       </span>
                       <span className={`pill ${waited > 24 * 60 ? "p-bad" : "p-mut"}`}>
                         {waited > 24 * 60 ? "▲ " : ""}waiting {formatDuration(waited)}
@@ -177,6 +189,7 @@ export default async function DashboardPage() {
                     <th>Opened</th>
                     <th>Waiting</th>
                     <th>Status</th>
+                    <th>Report</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -203,6 +216,7 @@ export default async function DashboardPage() {
                           <td>
                             <StatusBadge status={t.status} />
                           </td>
+                          <td>{pdfLink(t.id)}</td>
                         </tr>
                       );
                     })}

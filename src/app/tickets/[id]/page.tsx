@@ -297,6 +297,41 @@ export default async function TicketDetailPage({ params, searchParams }: PagePro
         </p>
       </div>
 
+      {sp.opened === "1" && !sp.warn && (
+        <p className="m-0 rounded-lg border-l-4 border-ok bg-ok/10 px-4 py-2.5 text-sm">
+          Ticket opened. The Incident Management Report PDF is saved below and goes with the email to the provider.
+        </p>
+      )}
+      {typeof sp.warn === "string" && sp.warn && (
+        <p role="alert" className="alert-error">
+          {sp.warn}
+        </p>
+      )}
+
+      {(() => {
+        const reports = filesFor((a) => a.kind === "incident_report");
+        const photos = filesFor((a) => a.kind === "outage_photo");
+        return (
+          <div className="card flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+            <b className="font-display">Incident Management Report</b>
+            {reports.length === 0 ? (
+              <span className="pill p-bad">No PDF yet</span>
+            ) : (
+              reports.map((a) => (
+                <a key={a.id} href={a.url ?? undefined} target="_blank" rel="noreferrer" className="link">
+                  📄 {a.closure_request_id ? "Provider report" : "Opening report"} · {formatManila(a.created_at)}
+                </a>
+              ))
+            )}
+            {photos.map((a, i) => (
+              <a key={a.id} href={a.url ?? undefined} target="_blank" rel="noreferrer" className="link">
+                Outage photo {i + 1}
+              </a>
+            ))}
+          </div>
+        );
+      })()}
+
       {sp.submitted === "1" && ticket.status === "PENDING_VERIFICATION" && (
         <p className="m-0 rounded-lg border-l-4 border-ok bg-ok/10 px-4 py-2.5 text-sm">
           Closure request submitted. DICT will review it; you will see the result here.

@@ -238,6 +238,19 @@ describe("redirect mode delivers to the test address only", () => {
     expect((await lastMail("created", redirectTicket)).status).toBe("queued");
   });
 
+  it("the 'created' email waits for the incident report PDF before it can be sent", async () => {
+    const held = await dispatchQueued({ admin, transport: fake, serverMode: "redirect" });
+    expect(captured.length).toBe(0);
+    expect(held.sent).toBe(0);
+    expect((await lastMail("created", redirectTicket)).status).toBe("queued");
+    const { error } = await eng.rpc("release_email_attachments", {
+      p_ticket_id: redirectTicket,
+      p_event: "created",
+      p_paths: [],
+    });
+    expect(error).toBeNull();
+  });
+
   it("with the server switch on redirect, it is delivered to the test address only", async () => {
     const r = await dispatchQueued({ admin, transport: fake, serverMode: "redirect" });
     expect(r.sent).toBeGreaterThanOrEqual(1);

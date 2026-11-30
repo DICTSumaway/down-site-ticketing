@@ -65,7 +65,7 @@ describe("dispatchQueued", () => {
     ]);
     const r = await dispatchQueued({ admin: f.admin, transport, serverMode: "redirect" });
     expect(f.claimed).toEqual([["redirect"]]);
-    expect(sent).toEqual([{ to: ["test@x.ph"], cc: [], subject: "s", text: "b" }]);
+    expect(sent).toEqual([{ to: ["test@x.ph"], cc: [], subject: "s", text: "b", attachments: [] }]);
     expect(f.marks).toEqual([
       { id: "a", ok: true },
       { id: "b", ok: false },

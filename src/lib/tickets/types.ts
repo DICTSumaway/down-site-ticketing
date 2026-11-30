@@ -54,7 +54,7 @@ export type TicketEvent = {
 
 export type ReviewStatus = "pending" | "approved" | "rejected";
 
-export type AttachmentKind = "site_photo" | "beneficiary_confirmation" | "incident_report" | "exclusion_proof" | "other";
+export type AttachmentKind = "site_photo" | "beneficiary_confirmation" | "incident_report" | "exclusion_proof" | "other" | "outage_photo";
 
 export type Attachment = {
   id: string;
@@ -115,7 +115,8 @@ export const EXCLUSION_TYPE_LABELS: Record<ExclusionType, string> = {
 export const ATTACHMENT_KIND_LABELS: Record<AttachmentKind, string> = {
   site_photo: "Site photo",
   beneficiary_confirmation: "Signed beneficiary confirmation",
-  incident_report: "Incident report file",
+  incident_report: "Incident report (PDF)",
+  outage_photo: "Outage photo",
   exclusion_proof: "Proof",
   other: "Other",
 };

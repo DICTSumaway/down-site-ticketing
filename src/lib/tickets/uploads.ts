@@ -18,7 +18,7 @@ export type FileCheck = { name: string; type: string; size: number };
 /** Returns an error message, or null if the file is acceptable for this kind. */
 export function checkFile(f: FileCheck, kind: AttachmentKind): string | null {
   if (f.size > MAX_FILE_BYTES) return `${f.name} is larger than 10 MB.`;
-  if (kind === "site_photo") {
+  if (kind === "site_photo" || kind === "outage_photo") {
     if (!IMAGE_TYPES.includes(f.type)) return `${f.name}: site photos must be JPG, PNG or WEBP.`;
   } else if (!ALLOWED_TYPES.includes(f.type)) {
     return `${f.name}: only JPG, PNG, WEBP or PDF files are accepted.`;

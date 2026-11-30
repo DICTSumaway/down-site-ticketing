@@ -229,3 +229,26 @@ export function isUuid(value: string): boolean {
 }
 
 export type { TicketStatus };
+
+/** Latest Incident Management Report PDF per ticket, as a temporary (1 hour) link. Storage RLS applies. */
+export async function getIncidentReportLinks(ticketIds: string[]): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  if (ticketIds.length === 0) return map;
+  const supabase = await createSupabaseServer();
+  const { data } = await supabase
+    .from("attachments")
+    .select("ticket_id, file_path, created_at")
+    .in("ticket_id", ticketIds)
+    .eq("kind", "incident_report")
+    .order("created_at", { ascending: false });
+  const latest = new Map<string, string>();
+  for (const r of data ?? []) if (!latest.has(r.ticket_id as string)) latest.set(r.ticket_id as string, r.file_path as string);
+  if (latest.size === 0) return map;
+  const { data: signed } = await supabase.storage.from(FILES_BUCKET).createSignedUrls([...latest.values()], 3600);
+  const urlByPath = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
+  for (const [id, path] of latest) {
+    const url = urlByPath.get(path);
+    if (url) map.set(id, url);
+  }
+  return map;
+}
