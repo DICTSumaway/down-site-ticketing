@@ -2,16 +2,38 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
 export type MenuItem = { href: string; label: string };
 export type MenuUser = { fullName: string; roleLabel: string; company: string | null };
+
+/** Logo files in public/logos/. A missing file is simply hidden. */
+const LOGOS = [
+  { src: "/logos/dict-r3.png", alt: "DICT Region 3" },
+  { src: "/logos/bagong-pilipinas.png", alt: "Bagong Pilipinas" },
+  { src: "/logos/free-wifi.png", alt: "Free Wi-Fi for All" },
+];
+
+function Logo({ src, alt }: { src: string; alt: string }) {
+  const [ok, setOk] = useState(true);
+  const ref = useRef<HTMLImageElement>(null);
+  // The image may fail before React is ready to hear about it, so check once after loading too.
+  useEffect(() => {
+    const img = ref.current;
+    if (img && img.complete && img.naturalWidth === 0) setOk(false);
+  }, []);
+  if (!ok) return null;
+  // Plain <img>: tiny static files, fixed height so every logo lines up.
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img ref={ref} src={src} alt={alt} onError={() => setOk(false)} className="block h-9 w-auto object-contain" />;
+}
 
 function isOn(href: string, pathname: string): boolean {
   if (href === "/tickets") return pathname === "/tickets" || /^\/tickets\/(?!new)/.test(pathname);
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Sticky navy menu bar; the current page is highlighted in gold. Shows who is signed in. */
+/** Slim white top bar: logos and name, menu (current page underlined in gold), signed-in user. */
 export function MenuBar({
   items,
   user,
@@ -23,9 +45,21 @@ export function MenuBar({
 }) {
   const pathname = usePathname();
   return (
-    <div className="sticky top-0 z-20 bg-navy shadow-[0_2px_8px_rgba(0,20,50,.18)] print:hidden">
-      <div className="mx-auto flex min-h-[52px] max-w-[1320px] flex-wrap items-center gap-2 px-6 py-2">
-        <nav className="flex flex-1 flex-wrap justify-center gap-1">
+    <header className="sticky top-0 z-20 border-b border-line bg-white/95 backdrop-blur print:hidden">
+      <div className="mx-auto flex min-h-16 max-w-[1320px] flex-wrap items-center gap-x-6 gap-y-1 px-6 py-2">
+        <Link href={user ? "/dashboard" : "/login"} className="flex shrink-0 items-center gap-3">
+          <span className="flex items-center gap-2">
+            {LOGOS.map((l) => (
+              <Logo key={l.src} {...l} />
+            ))}
+          </span>
+          <span className="leading-tight">
+            <b className="block font-display text-[15px] font-semibold text-navy">Down-Site Ticketing</b>
+            <span className="block text-[11.5px] text-muted">DICT Region III · Free Wi-Fi</span>
+          </span>
+        </Link>
+
+        <nav className="order-3 flex w-full gap-1 overflow-x-auto md:order-none md:w-auto md:flex-1">
           {items.map((item) => {
             const on = isOn(item.href, pathname);
             return (
@@ -33,8 +67,8 @@ export function MenuBar({
                 key={item.href}
                 href={item.href}
                 aria-current={on ? "page" : undefined}
-                className={`rounded px-3.5 py-2 text-[17px] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-gold ${
-                  on ? "bg-navy2 text-goldtxt" : "text-white hover:bg-white/10"
+                className={`border-b-2 px-3 py-2 text-[14px] font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-gold ${
+                  on ? "border-gold text-navy" : "border-transparent text-muted hover:text-ink"
                 }`}
               >
                 {item.label}
@@ -42,23 +76,22 @@ export function MenuBar({
             );
           })}
         </nav>
+
         {user && (
-          <div className="flex items-center gap-3 text-sm text-white">
+          <div className="ml-auto flex items-center gap-3 md:ml-0">
             <span className="text-right leading-tight">
-              <b className="block font-display font-semibold">{user.fullName}</b>
-              <span className="text-xs text-goldtxt">
+              <b className="block text-[13px] font-semibold text-ink">{user.fullName}</b>
+              <span className="text-[11.5px] text-muted">
                 {user.roleLabel}
                 {user.company ? ` · ${user.company}` : ""}
               </span>
             </span>
             <form action={signOut}>
-              <button className="rounded-full border border-white/60 px-3 py-1 text-xs font-semibold hover:bg-white hover:text-navy">
-                Sign out
-              </button>
+              <button className="btn btn-outline !px-3 !py-1 text-xs">Sign out</button>
             </form>
           </div>
         )}
       </div>
-    </div>
+    </header>
   );
 }
