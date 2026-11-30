@@ -31,7 +31,7 @@ const LOGOS = [
   { src: "/logos/free-wifi.png", alt: "Free Wi-Fi for All" },
 ];
 
-function Logo({ src, alt }: { src: string; alt: string }) {
+function Logo({ src, alt, size = "h-12" }: { src: string; alt: string; size?: string }) {
   const [ok, setOk] = useState(true);
   const ref = useRef<HTMLImageElement>(null);
   // The image may fail before React is ready to hear about it, so check once after loading too.
@@ -47,7 +47,7 @@ function Logo({ src, alt }: { src: string; alt: string }) {
       src={src}
       alt={alt}
       onError={() => setOk(false)}
-      className="block h-9 w-auto object-contain"
+      className={`block ${size} w-auto max-w-[80px] object-contain`}
     />
   );
 }
@@ -175,7 +175,7 @@ function Brand({ compact }: { compact: boolean }) {
   return (
     <Link href="/dashboard" className="flex items-center gap-2.5 px-1">
       {compact ? (
-        <Logo {...LOGOS[0]} />
+        <Logo {...LOGOS[0]} size="h-10" />
       ) : (
         <span className="leading-tight">
           <span className="mb-2 flex items-center gap-2">
