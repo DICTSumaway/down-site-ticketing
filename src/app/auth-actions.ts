@@ -52,3 +52,18 @@ export async function setPasswordAction(_prev: AuthState, formData: FormData): P
 
   redirect("/tickets?welcome=1");
 }
+
+/** "Sign in with Google" (DICT accounts). Shown only when NEXT_PUBLIC_GOOGLE_LOGIN=on. */
+export async function signInWithGoogleAction(): Promise<void> {
+  const supabase = await createSupabaseServer();
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: `${site}/auth/callback`,
+      queryParams: { hd: process.env.GOOGLE_ALLOWED_DOMAIN ?? "dict.gov.ph", prompt: "select_account" },
+    },
+  });
+  if (error || !data.url) redirect("/login?error=google");
+  redirect(data.url);
+}

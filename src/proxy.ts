@@ -8,7 +8,7 @@ import { createServerClient } from "@supabase/ssr";
  * This is a convenience check only. The real protection is Row-Level Security in the database.
  */
 // /api/email/dispatch checks its own authorization (cron secret or admin session).
-const PUBLIC_PATHS = ["/login", "/auth/confirm", "/api/email/dispatch"];
+const PUBLIC_PATHS = ["/login", "/auth/confirm", "/auth/callback", "/api/email/dispatch"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
