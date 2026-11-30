@@ -28,6 +28,7 @@ need the old conversation.
 - Ticket emails (migration `20261130140257`): one conversation per ticket (later emails `Re: <first subject>` + In-Reply-To/References headers), fixed CC list in setting `email_always_cc` (joshua.sumaway@, freewifi.ro3@), and no provider address → sent To DICT instead of skipped. Redirect test of a ticket email worked (2026-11-30).
 - "Ticket cancelled" email (migration `20261130142805`): To provider NOC, CC AM (L2+) / management (L3) + DICT CCs, with the reason, same conversation.
 - UI: left sidebar menu (icons, Tickets/Admin groups, collapsible, phone drawer), Admin tiles with icons, compact Users table actions. Joshua approved (2026-11-30).
+- Monitoring page (/monitoring, DICT roles only): field guide Part 5 — flow, quick links, cloud tools, 24 monitored contracts, daily/monthly checklists (ticks in browser). Data in src/lib/monitoring/data.ts. Go-live (email Live) postponed by Joshua.
 - `.env.test.local` went missing once; `npm run test-users:seed` recreates it.
 - Joshua may delete `.env.prod.local` (prod secret key, no longer needed).
 - NEXT (in order): 1) set up SMTP in Vercel + redirect test, then Live; 2) Admin → Users → "Resend activation email to all not activated"; 3) fill email gaps if known; 4) test auto emails in redirect mode (docs/GO-LIVE.md "Switching email on").

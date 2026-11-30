@@ -36,6 +36,9 @@ export async function NavSidebar() {
     children: ticketItems,
   });
   items.push({ href: "/reports", label: "Reports", icon: "reports" });
+  if (user.role !== "provider") {
+    items.push({ href: "/monitoring", label: "Monitoring", icon: "monitoring" });
+  }
   if (canManageUsers(user.role)) {
     items.push({
       href: "/admin",
