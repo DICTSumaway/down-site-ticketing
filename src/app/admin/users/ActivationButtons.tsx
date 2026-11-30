@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import type { ActivationResult } from "@/lib/email/account";
 import {
   createProviderLoginsAction,
@@ -46,18 +46,43 @@ function Feedback({ state }: { state: UserActionState }) {
   );
 }
 
+/** A small panel under a table button showing its result, so the table row stays compact. */
+export function ResultPopover({ state, children }: { state: object; children: React.ReactNode }) {
+  const [closedFor, setClosedFor] = useState<object | null>(null);
+  if (closedFor === state) return null;
+  return (
+    <div className="absolute top-full right-0 z-10 mt-1.5 w-[380px] max-w-[85vw] space-y-2 rounded-[12px] border border-line bg-white p-3 text-left whitespace-normal shadow-lg">
+      <button
+        type="button"
+        aria-label="Close"
+        onClick={() => setClosedFor(state)}
+        className="float-right -mt-1 -mr-1 rounded px-1.5 text-lg leading-none text-muted hover:bg-soft"
+      >
+        ×
+      </button>
+      {children}
+    </div>
+  );
+}
+
+const hasResult = (s: UserActionState) => Boolean(s.error || s.message || s.link || s.results?.length);
+
 /** Per-user button, shown while the person has not activated their account. */
 export function ResendActivationButton({ userId }: { userId: string }) {
   const [state, formAction, pending] = useActionState<UserActionState, FormData>(resendActivationAction, {});
   return (
-    <div className="flex flex-col gap-2">
+    <div className="relative">
       <form action={formAction}>
         <input type="hidden" name="user_id" value={userId} />
-        <button disabled={pending} className="btn btn-primary !px-3 !py-1 text-xs">
-          {pending ? "Sending…" : "Resend activation email"}
+        <button disabled={pending} title="Email a new set-password link" className="btn btn-primary !px-2.5 !py-1 text-xs whitespace-nowrap">
+          {pending ? "Sending…" : "Resend email"}
         </button>
       </form>
-      <Feedback state={state} />
+      {hasResult(state) && (
+        <ResultPopover state={state}>
+          <Feedback state={state} />
+        </ResultPopover>
+      )}
     </div>
   );
 }

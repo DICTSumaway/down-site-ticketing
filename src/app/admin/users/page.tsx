@@ -98,7 +98,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
         <div className="card-sub">
           &quot;New password link&quot; also works as a password reset. A deactivated user cannot sign in or see any data.
         </div>
-        <div className="tbl-wrap">
+        <div className="tbl-wrap lg:!overflow-visible">
           <table className="tbl">
             <thead>
               <tr>
@@ -108,7 +108,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                 <th>Company / province</th>
                 <th>Status</th>
                 <th>Added</th>
-                <th>Actions</th>
+                <th className="text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -131,8 +131,8 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                   </td>
                   <td className="whitespace-nowrap">{formatManila(u.created_at)}</td>
                   <td>
-                    <div className="flex flex-wrap items-start gap-2">
-                      <Link href={`/admin/users?edit=${u.id}`} className="btn btn-ghost !px-3 !py-1 text-xs">
+                    <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                      <Link href={`/admin/users?edit=${u.id}`} className="btn btn-ghost !px-2.5 !py-1 text-xs">
                         Edit
                       </Link>
                       {u.active && pending.has(u.id) && <ResendActivationButton userId={u.id} />}
@@ -141,7 +141,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                         <form action={setActiveAction}>
                           <input type="hidden" name="user_id" value={u.id} />
                           <input type="hidden" name="active" value={u.active ? "false" : "true"} />
-                          <button className="btn btn-ghost !px-3 !py-1 text-xs">
+                          <button className="btn btn-ghost !px-2.5 !py-1 text-xs">
                             {u.active ? "Deactivate" : "Reactivate"}
                           </button>
                         </form>
