@@ -68,8 +68,9 @@ async function runAt(ms: number) {
 }
 const sorted = (a: string[]) => [...a].sort();
 let ADMINS: string[] = [];
-/** Every email always CCs all DICT admins and the assigned engineer, after the rule's own CC, minus anyone in To. */
-const cc = (to: string[], ...own: string[]) => [...new Set([...own, ...ADMINS, ENG])].filter((x) => !to.includes(x));
+let FIXED: string[] = [];
+/** Every email always CCs all DICT admins, the assigned engineer and the fixed list, after the rule's own CC, minus anyone in To. */
+const cc = (to: string[], ...own: string[]) => [...new Set([...own, ...ADMINS, ENG, ...FIXED])].filter((x) => !to.includes(x));
 
 beforeAll(async () => {
   admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, {
@@ -80,6 +81,9 @@ beforeAll(async () => {
   cfg = await loadSlaConfig(admin);
   const { data: adm } = await admin.from("profiles").select("email").eq("role", "dict_admin").eq("active", true);
   ADMINS = (adm ?? []).map((a) => a.email.toLowerCase()).sort();
+  const { data: fx } = await admin.from("settings").select("value").eq("key", "email_always_cc").single();
+  FIXED = ((fx?.value as string[]) ?? []).map((e) => e.toLowerCase());
+  expect(FIXED).toEqual(["joshua.sumaway@dict.gov.ph", "freewifi.ro3@dict.gov.ph"]);
 
   const { data } = await admin.from("settings").select("key, value").in("key", KEYS);
   for (const r of data ?? []) saved.set(r.key, r.value);
@@ -136,7 +140,10 @@ describe("SPEC Section 4: every email, with the right recipients (log mode)", ()
     const m = await lastMail("escalated");
     expect(m.to_addresses).toEqual([AM]);
     expect(m.cc_addresses).toEqual(cc([AM], ENG, PE));
-    expect(m.subject).toContain("Escalated to L2");
+    // one conversation per ticket: replies to the first email; what happened is the first line
+    const opened = await lastMail("created");
+    expect(m.subject).toBe(`Re: ${opened.subject}`);
+    expect(m.body.startsWith(">> ESCALATED TO L2")).toBe(true);
   });
 
   it("L2 follow-up → same recipients as L2", async () => {
@@ -174,7 +181,7 @@ describe("SPEC Section 4: every email, with the right recipients (log mode)", ()
     expect(list[0].cc_addresses).toEqual(cc([ENG]));
     const { data: admins } = await admin.from("profiles").select("email").eq("role", "dict_admin").eq("active", true);
     expect(sorted(list[1].to_addresses)).toEqual(sorted((admins ?? []).map((a) => a.email.toLowerCase())));
-    expect(list[1].cc_addresses).toEqual([ENG]); // admins are already in To
+    expect(list[1].cc_addresses).toEqual(cc(list[1].to_addresses, ENG)); // admins are already in To
   });
 
   it("closure rejected → Provider NOC, CC engineer, with the reason", async () => {
@@ -200,6 +207,29 @@ describe("SPEC Section 4: every email, with the right recipients (log mode)", ()
     expect(evIds).toEqual(logIds);
   });
 
+  it("no provider address for the step → sent To the DICT people instead of skipped", async () => {
+    const { data: bravo } = await admin.from("providers").select("id, noc_email").eq("short_code", "BNT").single();
+    await admin.from("providers").update({ noc_email: null }).eq("id", bravo!.id);
+    try {
+      await clearSite(eng, "TEST-R3-0009");
+      const { data: t, error } = await eng.rpc("create_ticket", {
+        p_site_id: await siteId(eng, "TEST-R3-0009"),
+        p_issue_category: "no_internet",
+        p_description: "[automated test] no provider address",
+        p_assigned_engineer_id: engId,
+      });
+      expect(error).toBeNull();
+      const m = await lastMail("created", t.id);
+      expect(m.status).toBe("logged");
+      expect(m.to_addresses).toEqual(expect.arrayContaining([...ADMINS, ENG, ...FIXED]));
+      expect(m.cc_addresses).toEqual([]);
+      expect(m.body).toContain("went to DICT only");
+      await clearSite(eng, "TEST-R3-0009");
+    } finally {
+      await admin.from("providers").update({ noc_email: bravo!.noc_email }).eq("id", bravo!.id);
+    }
+  });
+
   it("providers cannot read the email log", async () => {
     const { data } = await alpha.from("email_log").select("id").eq("ticket_id", ticketId);
     expect(data).toEqual([]);
@@ -217,6 +247,12 @@ describe("redirect mode delivers to the test address only", () => {
   };
 
   it("in redirect mode a new email is queued To the test address only, real recipients kept aside", async () => {
+    // Leftovers from an interrupted earlier run would be sent by the dispatch steps below and
+    // confuse the counts (TEST database only).
+    await admin
+      .from("email_log")
+      .update({ status: "failed", error: "Stale queued row from an earlier automated test run" })
+      .eq("status", "queued");
     await setSetting("email_test_address", REDIRECT_TO);
     await setSetting("email_mode", "redirect");
     await clearSite(eng, "TEST-R3-0005");

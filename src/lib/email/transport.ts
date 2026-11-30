@@ -5,7 +5,17 @@
 import nodemailer from "nodemailer";
 
 export type EmailAttachment = { filename: string; content: Uint8Array };
-export type OutgoingEmail = { to: string[]; cc: string[]; subject: string; text: string; attachments?: EmailAttachment[] };
+export type OutgoingEmail = {
+  to: string[];
+  cc: string[];
+  subject: string;
+  text: string;
+  attachments?: EmailAttachment[];
+  /** Threading (one conversation per ticket). */
+  messageId?: string;
+  inReplyTo?: string;
+  references?: string;
+};
 export type SendResult = { messageId: string };
 
 export interface EmailTransport {
@@ -48,6 +58,9 @@ export function createSmtpTransport(cfg: SmtpConfig): EmailTransport {
         cc: msg.cc.length ? msg.cc.join(", ") : undefined,
         subject: msg.subject,
         text: msg.text,
+        messageId: msg.messageId,
+        inReplyTo: msg.inReplyTo,
+        references: msg.references,
         attachments: (msg.attachments ?? []).map((a) => ({ filename: a.filename, content: Buffer.from(a.content) })),
       });
       return { messageId: String(info.messageId ?? "") };

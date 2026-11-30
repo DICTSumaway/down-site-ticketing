@@ -23,10 +23,22 @@ export function sendableModes(serverMode: ServerEmailMode): ("redirect" | "live"
   return [];
 }
 
+/**
+ * One email conversation per ticket: the "ticket opened" email gets a fixed Message-ID, and every
+ * later email for the same ticket says it replies to it (Gmail / Outlook then group them).
+ */
+export function threadHeaders(ticketId: string | null | undefined, event: string | undefined) {
+  if (!ticketId) return {};
+  const root = `<ticket-${ticketId}@down-site-ticketing.dict-r3>`;
+  return event === "created" ? { messageId: root } : { inReplyTo: root, references: root };
+}
+
 export type DispatchResult = { serverMode: ServerEmailMode; attempted: number; sent: number; failed: number; note?: string };
 
 type QueuedRow = {
   id: string;
+  ticket_id?: string | null;
+  event?: string;
   mode: "redirect" | "live";
   to_addresses: string[];
   cc_addresses: string[];
@@ -68,7 +80,7 @@ export async function dispatchQueued(opts: {
         const { data } = await opts.admin.storage.from("ticket-files").download(path);
         if (data) attachments.push({ filename: path.split("/").pop() ?? "attachment", content: new Uint8Array(await data.arrayBuffer()) });
       }
-      const res = await opts.transport.send({ to, cc, subject: r.subject, text: r.body, attachments });
+      const res = await opts.transport.send({ to, cc, subject: r.subject, text: r.body, attachments, ...threadHeaders(r.ticket_id, r.event) });
       await opts.admin.rpc("mark_email_result", { p_id: r.id, p_ok: true, p_message_id: res.messageId });
       sent++;
     } catch (e) {

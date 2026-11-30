@@ -25,6 +25,8 @@ need the old conversation.
 - Flaky: running the full `test:rls` can rarely fail the redirect-dispatch tests (other test files' emails land in the brief redirect window); re-run passes.
 - Provider logins created (script, now removed): 23 provider accounts; 29 accounts not activated (prod, 2026-11-30).
 - Account activation emails built: new user form tick box, Admin → Providers "Create logins & email links", Admin → Users "Not activated" status + "Resend activation email" (one / all). Same log/redirect/live switches as ticket emails; email_log event `account_activation` (link not stored). Code: `src/lib/email/account.ts`, `src/lib/users-admin.ts`.
+- Ticket emails (migration `20261130140257`): one conversation per ticket (later emails `Re: <first subject>` + In-Reply-To/References headers), fixed CC list in setting `email_always_cc` (joshua.sumaway@, freewifi.ro3@), and no provider address → sent To DICT instead of skipped. Redirect test of a ticket email worked (2026-11-30).
+- `.env.test.local` went missing once; `npm run test-users:seed` recreates it.
 - Joshua may delete `.env.prod.local` (prod secret key, no longer needed).
 - NEXT (in order): 1) set up SMTP in Vercel + redirect test, then Live; 2) Admin → Users → "Resend activation email to all not activated"; 3) fill email gaps if known; 4) test auto emails in redirect mode (docs/GO-LIVE.md "Switching email on").
 - Unconfirmed: PDF says "Network Monitoring", template says "Networking Monitoring".

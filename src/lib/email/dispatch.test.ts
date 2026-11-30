@@ -85,3 +85,14 @@ describe("dispatchQueued", () => {
     expect(r.failed).toBe(1);
   });
 });
+
+describe("one email conversation per ticket", () => {
+  it("the opening email sets the thread id; later emails reply to it", async () => {
+    const { threadHeaders } = await import("./dispatch");
+    const opened = threadHeaders("t1", "created");
+    const later = threadHeaders("t1", "escalated");
+    expect(opened.messageId).toBe("<ticket-t1@down-site-ticketing.dict-r3>");
+    expect(later).toEqual({ inReplyTo: opened.messageId, references: opened.messageId });
+    expect(threadHeaders(null, "account_activation")).toEqual({});
+  });
+});
