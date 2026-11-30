@@ -34,7 +34,8 @@ need the old conversation.
 - Sites cleanup (migration 20261130160203): B/C duplicate sites removed in PIALEOS RPS, PROVINET- Zambales, PROVINET- Pampanga, S&D Voucher (835 -> 612; Joshua expected 797, confirmed 612). R3-2026-00003 moved to PROV-III-0013A. Admin can delete sites without tickets; Sites page has a Contract filter.
 - `.env.test.local` went missing once; `npm run test-users:seed` recreates it.
 - Joshua may delete `.env.prod.local` (prod secret key, no longer needed).
-- NEXT (in order): 1) set up SMTP in Vercel + redirect test, then Live; 2) Admin → Users → "Resend activation email to all not activated"; 3) fill email gaps if known; 4) test auto emails in redirect mode (docs/GO-LIVE.md "Switching email on").
+- Status 2026-12-01: prod has 612 sites (cleanup pushed). Email is in REDIRECT (SMTP set up in Vercel, redirect tests passed). NOT live: Joshua presents the app first.
+- NEXT (in order): 1) changes from the presentation feedback; 2) go-live: Vercel EMAIL_MODE=live + redeploy, Admin > Settings > Email = Live; 3) Admin > Users > "Resend activation email to all not activated"; 4) fill provider email gaps (DF none, Data Lake L2/L3, Converge L2, iOne L3); 5) deactivate the Joshua_test account.
 - Unconfirmed: PDF says "Network Monitoring", template says "Networking Monitoring".
 
 ## Open items / decisions waiting
