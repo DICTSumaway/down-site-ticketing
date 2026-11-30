@@ -230,6 +230,26 @@ describe("SPEC Section 4: every email, with the right recipients (log mode)", ()
     }
   });
 
+  it("ticket cancelled → Provider NOC (+ AM/management once escalated), with the reason, same conversation", async () => {
+    await clearSite(eng, "TEST-R3-0003");
+    const { data: t, error } = await eng.rpc("create_ticket", {
+      p_site_id: await siteId(eng, "TEST-R3-0003"),
+      p_issue_category: "power",
+      p_description: "[automated test] cancel email",
+      p_assigned_engineer_id: engId,
+    });
+    expect(error).toBeNull();
+    const r = await eng.rpc("change_ticket_status", { p_ticket_id: t.id, p_to_status: "CANCELLED", p_remarks: "[test] wrong site" });
+    expect(r.error).toBeNull();
+    const opened = await lastMail("created", t.id);
+    const m = await lastMail("cancelled", t.id);
+    expect(m.to_addresses).toEqual([NOC]);
+    expect(m.cc_addresses).toEqual(cc([NOC], ENG));
+    expect(m.subject).toBe(`Re: ${opened.subject}`);
+    expect(m.body.startsWith(">> TICKET CANCELLED")).toBe(true);
+    expect(m.body).toContain("[test] wrong site");
+  });
+
   it("providers cannot read the email log", async () => {
     const { data } = await alpha.from("email_log").select("id").eq("ticket_id", ticketId);
     expect(data).toEqual([]);
