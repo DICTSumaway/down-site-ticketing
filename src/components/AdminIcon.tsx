@@ -1,0 +1,88 @@
+/**
+ * Small line icons for the Admin sections (drawn after the open-source Lucide set, ISC licence).
+ * Plain SVG: no extra package. Colour follows the text colour (currentColor).
+ */
+export type AdminIconName = "overview" | "users" | "providers" | "contracts" | "sites" | "settings" | "email";
+
+const PATHS: Record<AdminIconName, React.ReactNode> = {
+  overview: (
+    <>
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+      <rect x="14" y="14" width="7" height="7" rx="1" />
+    </>
+  ),
+  users: (
+    <>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </>
+  ),
+  providers: (
+    // building
+    <>
+      <rect x="4" y="2" width="16" height="20" rx="2" />
+      <path d="M9 22v-4h6v4" />
+      <path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01" />
+    </>
+  ),
+  contracts: (
+    // document with lines
+    <>
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+      <path d="M10 9H8M16 13H8M16 17H8" />
+    </>
+  ),
+  sites: (
+    // map pin
+    <>
+      <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+      <circle cx="12" cy="10" r="3" />
+    </>
+  ),
+  settings: (
+    // sliders
+    <>
+      <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3" />
+      <path d="M1 14h6M9 8h6M17 16h6" />
+    </>
+  ),
+  email: (
+    // envelope
+    <>
+      <rect x="2" y="4" width="20" height="16" rx="2" />
+      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+    </>
+  ),
+};
+
+export function AdminIcon({ name, className = "h-5 w-5" }: { name: AdminIconName; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      {PATHS[name]}
+    </svg>
+  );
+}
+
+/** The Admin sections, in one place: used by the header dropdown and the Admin page tiles. */
+export const ADMIN_SECTIONS: { href: string; title: string; sub: string; icon: AdminIconName }[] = [
+  { href: "/admin/users", title: "Users", sub: "Add people, roles, activation emails", icon: "users" },
+  { href: "/admin/providers", title: "Providers", sub: "ISPs, their L1 / L2 / L3 emails, provider logins", icon: "providers" },
+  { href: "/admin/contracts", title: "Contracts", sub: "Per provider and program, with dates", icon: "contracts" },
+  { href: "/admin/sites", title: "Sites", sub: "Site list, and import from CSV", icon: "sites" },
+  { href: "/admin/settings", title: "Settings", sub: "Escalation levels, reminders, credit bands, email mode", icon: "settings" },
+  { href: "/admin/email", title: "Email log", sub: "Every email, sent or not; send queued now", icon: "email" },
+];

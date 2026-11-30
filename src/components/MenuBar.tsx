@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { AdminIcon, type AdminIconName } from "./AdminIcon";
 
-export type MenuItem = { href: string; label: string };
+export type SubItem = { href: string; label: string; sub?: string; icon?: AdminIconName };
+export type MenuItem = { href: string; label: string; children?: SubItem[] };
 export type MenuUser = { fullName: string; roleLabel: string; company: string | null };
 
 /** Logo files in public/logos/. A missing file is simply hidden. */
@@ -33,6 +35,77 @@ function isOn(href: string, pathname: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** A menu entry with a dropdown (e.g. Admin): click to open; closes on a choice, outside click or Esc. */
+function DropdownItem({ item, on }: { item: MenuItem; on: boolean }) {
+  const pathname = usePathname();
+  // Remember on which page it was opened: moving to another page closes it by itself.
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const open = openOn === pathname;
+  const setOpen = (v: boolean) => setOpenOn(v ? pathname : null);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) setOpenOn(null);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpenOn(null);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={box} className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className={`flex items-center gap-1 border-b-2 px-3 py-2 text-[14px] font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-gold ${
+          on ? "border-gold text-white" : "border-transparent text-white/70 hover:text-white"
+        }`}
+      >
+        {item.label}
+        <svg viewBox="0 0 24 24" className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+          <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="fixed left-4 right-4 z-30 mt-1 rounded-[12px] border border-line bg-white p-1.5 text-ink shadow-lg md:absolute md:left-0 md:right-auto md:w-[340px]"
+        >
+          {item.children!.map((c) => {
+            const here = pathname === c.href || (c.href !== "/admin" && pathname.startsWith(`${c.href}/`));
+            return (
+              <Link
+                key={c.href}
+                href={c.href}
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className={`flex items-start gap-3 rounded-[9px] px-3 py-2.5 hover:bg-soft ${here ? "bg-soft" : ""}`}
+              >
+                {c.icon && (
+                  <span className="mt-0.5 flex h-8 w-8 flex-none items-center justify-center rounded-[8px] bg-navy/10 text-navy">
+                    <AdminIcon name={c.icon} className="h-[18px] w-[18px]" />
+                  </span>
+                )}
+                <span className="leading-tight">
+                  <b className="block text-[14px] font-semibold text-navy">{c.label}</b>
+                  {c.sub && <span className="text-[12px] text-muted">{c.sub}</span>}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Slim navy top bar (logos are white/pale, made for a dark background): logos and name, menu (current page underlined in gold), signed-in user. */
 export function MenuBar({
   items,
@@ -59,9 +132,10 @@ export function MenuBar({
           </span>
         </Link>
 
-        <nav className="order-3 flex w-full gap-1 overflow-x-auto md:order-none md:w-auto md:flex-1">
+        <nav className="order-3 flex w-full flex-wrap gap-1 md:order-none md:w-auto md:flex-1">
           {items.map((item) => {
             const on = isOn(item.href, pathname);
+            if (item.children?.length) return <DropdownItem key={item.href} item={item} on={on} />;
             return (
               <Link
                 key={item.href}
