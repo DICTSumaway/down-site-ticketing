@@ -48,3 +48,6 @@ supabase/.temp/
 
 # Original full-size logo files (kept locally, not needed by the app)
 branding/originals/
+
+# login links for providers (one-time passwords) — never commit
+*.private.csv
