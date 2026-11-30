@@ -19,7 +19,8 @@ need the old conversation.
 
 ## After go-live (2026-11-30)
 - Done: minimal navy UI + logos; New ticket = province/provider filters, site list closes on pick, outage photos, review page; auto Incident Management Report PDF (template = Joshua's Google Doc) on opening and on provider closure, attached to emails (email waits for the PDF, max 15 min); approval blocked without PDF; PDF links on ticket page + dashboard; Dashboard shortcut to NMS Region III (NMS blocks embedding, no API).
-- NEXT (in order): 1) confirm Joshua pushed migration `20261130093239_fix_site_column_shift` to prod (first import put site type in province on all 835 sites), check provinces; 2) check providers' L1–L3 emails in prod; 3) create team/provider users; 4) test auto emails in redirect mode (docs/GO-LIVE.md "Switching email on").
+- Checked 2026-11-30: site fix is in prod (835 sites, 7 R3 provinces). All 11 providers have NO L1–L3 emails; only 2 users (both admin).
+- NEXT (in order): 1) Joshua enters providers' L1–L3 emails (Admin → Providers); 2) create team/provider users; 3) test auto emails in redirect mode (docs/GO-LIVE.md "Switching email on").
 - Unconfirmed: PDF says "Network Monitoring", template says "Networking Monitoring".
 
 ## Open items / decisions waiting
