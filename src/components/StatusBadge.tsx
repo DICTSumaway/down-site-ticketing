@@ -20,5 +20,9 @@ export const STATUS_ACCENT: Record<TicketStatus, string> = {
 };
 
 export function StatusBadge({ status }: { status: TicketStatus }) {
-  return <span className={`pill ${STATUS_PILL[status]}`}>{STATUS_LABELS[status]}</span>;
+  return (
+    <span className={`pill ${STATUS_PILL[status]}`}>
+      {STATUS_LABELS[status]}
+    </span>
+  );
 }

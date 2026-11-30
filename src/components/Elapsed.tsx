@@ -27,5 +27,9 @@ export function Elapsed({
     return () => clearInterval(id);
   }, [until]);
 
-  return <span className="tabular-nums">{formatDuration(Math.max(0, minutesBetween(from, until ?? now) - minus))}</span>;
+  return (
+    <span className="tabular-nums">
+      {formatDuration(Math.max(0, minutesBetween(from, until ?? now) - minus))}
+    </span>
+  );
 }

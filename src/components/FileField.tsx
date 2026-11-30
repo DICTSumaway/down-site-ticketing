@@ -51,8 +51,16 @@ export function FileField({
       </span>
       {hint && <span className="text-xs text-muted">{hint}</span>}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn btn-outline !py-1.5 text-sm" onClick={() => input.current?.click()}>
-          {multiple ? "+ Add files" : files.length ? "Replace file" : "Choose file"}
+        <button
+          type="button"
+          className="btn btn-outline !py-1.5 text-sm"
+          onClick={() => input.current?.click()}
+        >
+          {multiple
+            ? "+ Add files"
+            : files.length
+              ? "Replace file"
+              : "Choose file"}
         </button>
         <input
           ref={input}
@@ -67,9 +75,14 @@ export function FileField({
       {files.length > 0 && (
         <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
           {files.map((f, i) => (
-            <li key={`${f.name}-${i}`} className="flex items-center gap-2 rounded-md bg-soft px-2.5 py-1 text-sm">
+            <li
+              key={`${f.name}-${i}`}
+              className="flex items-center gap-2 rounded-md bg-soft px-2.5 py-1 text-sm"
+            >
               <span className="flex-1 truncate">{f.name}</span>
-              <span className="text-xs text-muted">{(f.size / 1024 / 1024).toFixed(1)} MB</span>
+              <span className="text-xs text-muted">
+                {(f.size / 1024 / 1024).toFixed(1)} MB
+              </span>
               <button
                 type="button"
                 className="text-xs font-semibold text-bad hover:underline"

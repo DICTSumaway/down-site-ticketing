@@ -2,7 +2,23 @@
  * Small line icons for the Admin sections (drawn after the open-source Lucide set, ISC licence).
  * Plain SVG: no extra package. Colour follows the text colour (currentColor).
  */
-export type AdminIconName = "overview" | "users" | "providers" | "contracts" | "sites" | "settings" | "email";
+export type AdminIconName =
+  | "overview"
+  | "users"
+  | "providers"
+  | "contracts"
+  | "sites"
+  | "settings"
+  | "email"
+  | "dashboard"
+  | "tickets"
+  | "list"
+  | "newticket"
+  | "reports"
+  | "admin"
+  | "menu"
+  | "collapse"
+  | "chevron";
 
 const PATHS: Record<AdminIconName, React.ReactNode> = {
   overview: (
@@ -58,9 +74,61 @@ const PATHS: Record<AdminIconName, React.ReactNode> = {
       <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
     </>
   ),
+  dashboard: (
+    // gauge
+    <>
+      <path d="m12 14 4-4" />
+      <path d="M3.34 19a10 10 0 1 1 17.32 0" />
+    </>
+  ),
+  tickets: (
+    // ticket
+    <>
+      <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+      <path d="M13 5v2M13 17v2M13 11v2" />
+    </>
+  ),
+  list: (
+    <>
+      <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+    </>
+  ),
+  newticket: (
+    // plus in circle
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M8 12h8M12 8v8" />
+    </>
+  ),
+  reports: (
+    // bar chart
+    <>
+      <path d="M3 3v18h18" />
+      <path d="M18 17V9M13 17V5M8 17v-3" />
+    </>
+  ),
+  admin: (
+    // shield
+    <>
+      <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+      <path d="m9 12 2 2 4-4" />
+    </>
+  ),
+  menu: <path d="M4 6h16M4 12h16M4 18h16" />,
+  collapse: (
+    // double chevron left
+    <path d="m11 17-5-5 5-5M18 17l-5-5 5-5" />
+  ),
+  chevron: <path d="m6 9 6 6 6-6" />,
 };
 
-export function AdminIcon({ name, className = "h-5 w-5" }: { name: AdminIconName; className?: string }) {
+export function AdminIcon({
+  name,
+  className = "h-5 w-5",
+}: {
+  name: AdminIconName;
+  className?: string;
+}) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -78,11 +146,46 @@ export function AdminIcon({ name, className = "h-5 w-5" }: { name: AdminIconName
 }
 
 /** The Admin sections, in one place: used by the header dropdown and the Admin page tiles. */
-export const ADMIN_SECTIONS: { href: string; title: string; sub: string; icon: AdminIconName }[] = [
-  { href: "/admin/users", title: "Users", sub: "Add people, roles, activation emails", icon: "users" },
-  { href: "/admin/providers", title: "Providers", sub: "ISPs, their L1 / L2 / L3 emails, provider logins", icon: "providers" },
-  { href: "/admin/contracts", title: "Contracts", sub: "Per provider and program, with dates", icon: "contracts" },
-  { href: "/admin/sites", title: "Sites", sub: "Site list, and import from CSV", icon: "sites" },
-  { href: "/admin/settings", title: "Settings", sub: "Escalation levels, reminders, credit bands, email mode", icon: "settings" },
-  { href: "/admin/email", title: "Email log", sub: "Every email, sent or not; send queued now", icon: "email" },
+export const ADMIN_SECTIONS: {
+  href: string;
+  title: string;
+  sub: string;
+  icon: AdminIconName;
+}[] = [
+  {
+    href: "/admin/users",
+    title: "Users",
+    sub: "Add people, roles, activation emails",
+    icon: "users",
+  },
+  {
+    href: "/admin/providers",
+    title: "Providers",
+    sub: "ISPs, their L1 / L2 / L3 emails, provider logins",
+    icon: "providers",
+  },
+  {
+    href: "/admin/contracts",
+    title: "Contracts",
+    sub: "Per provider and program, with dates",
+    icon: "contracts",
+  },
+  {
+    href: "/admin/sites",
+    title: "Sites",
+    sub: "Site list, and import from CSV",
+    icon: "sites",
+  },
+  {
+    href: "/admin/settings",
+    title: "Settings",
+    sub: "Escalation levels, reminders, credit bands, email mode",
+    icon: "settings",
+  },
+  {
+    href: "/admin/email",
+    title: "Email log",
+    sub: "Every email, sent or not; send queued now",
+    icon: "email",
+  },
 ];
