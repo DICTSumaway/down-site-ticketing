@@ -67,6 +67,9 @@ async function runAt(ms: number) {
   }
 }
 const sorted = (a: string[]) => [...a].sort();
+let ADMINS: string[] = [];
+/** Every email always CCs all DICT admins and the assigned engineer, after the rule's own CC, minus anyone in To. */
+const cc = (to: string[], ...own: string[]) => [...new Set([...own, ...ADMINS, ENG])].filter((x) => !to.includes(x));
 
 beforeAll(async () => {
   admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, {
@@ -75,6 +78,8 @@ beforeAll(async () => {
   [eng, alpha] = await Promise.all([signIn("ENGINEER"), signIn("PROVIDER_ALPHA")]);
   engId = (await eng.auth.getUser()).data.user!.id;
   cfg = await loadSlaConfig(admin);
+  const { data: adm } = await admin.from("profiles").select("email").eq("role", "dict_admin").eq("active", true);
+  ADMINS = (adm ?? []).map((a) => a.email.toLowerCase()).sort();
 
   const { data } = await admin.from("settings").select("key, value").in("key", KEYS);
   for (const r of data ?? []) saved.set(r.key, r.value);
@@ -102,10 +107,11 @@ afterAll(async () => {
 });
 
 describe("SPEC Section 4: every email, with the right recipients (log mode)", () => {
-  it("ticket opened → Provider NOC, CC assigned engineer; logged, not sent", async () => {
+  it("ticket opened → Provider NOC, CC assigned engineer + all admins; logged, not sent", async () => {
     const m = await lastMail("created");
     expect(m.to_addresses).toEqual([NOC]);
-    expect(m.cc_addresses).toEqual([ENG]);
+    expect(m.cc_addresses).toEqual(cc([NOC], ENG));
+    expect(m.cc_addresses).toEqual(expect.arrayContaining([...ADMINS, ENG]));
     expect([m.mode, m.status]).toEqual(["log", "logged"]);
   });
 
@@ -118,18 +124,18 @@ describe("SPEC Section 4: every email, with the right recipients (log mode)", ()
     expect(m.subject).toContain(t!.ticket_no);
   });
 
-  it("acknowledgement reminder → Provider NOC", async () => {
+  it("acknowledgement reminder → Provider NOC, CC admins + engineer", async () => {
     await runAt((cfg.ack + 10 / 60 + 0.1) * H);
     const m = await lastMail("ack_reminder");
     expect(m.to_addresses).toEqual([NOC]);
-    expect(m.cc_addresses).toEqual([]);
+    expect(m.cc_addresses).toEqual(cc([NOC]));
   });
 
   it("escalated to L2 → account manager, CC engineer + provincial engineer", async () => {
     await runAt((cfg.l2 + 0.02) * H);
     const m = await lastMail("escalated");
     expect(m.to_addresses).toEqual([AM]);
-    expect(m.cc_addresses).toEqual([ENG, PE]);
+    expect(m.cc_addresses).toEqual(cc([AM], ENG, PE));
     expect(m.subject).toContain("Escalated to L2");
   });
 
@@ -137,14 +143,14 @@ describe("SPEC Section 4: every email, with the right recipients (log mode)", ()
     await runAt((cfg.l2 + cfg.f2 + 0.1) * H);
     const m = await lastMail("followup");
     expect(m.to_addresses).toEqual([AM]);
-    expect(m.cc_addresses).toEqual([ENG, PE]);
+    expect(m.cc_addresses).toEqual(cc([AM], ENG, PE));
   });
 
   it("escalated to L3 → management, CC engineer + provincial engineer + TOD Chief", async () => {
     await runAt((cfg.l3 + 0.02) * H);
     const m = await lastMail("escalated");
     expect(m.to_addresses).toEqual([MGMT]);
-    expect(m.cc_addresses).toEqual([ENG, PE, TOD]);
+    expect(m.cc_addresses).toEqual(cc([MGMT], ENG, PE, TOD));
   });
 
   it("closure request submitted → assigned engineer", async () => {
@@ -156,6 +162,7 @@ describe("SPEC Section 4: every email, with the right recipients (log mode)", ()
     expect(r.error).toBeNull();
     const m = await lastMail("closure_requested");
     expect(m.to_addresses).toEqual([ENG]);
+    expect(m.cc_addresses).toEqual(cc([ENG]));
     expect(m.body).toContain("Restored at (as reported)");
   });
 
@@ -164,16 +171,17 @@ describe("SPEC Section 4: every email, with the right recipients (log mode)", ()
     const list = (await mails()).filter((m) => m.event === "verification_overdue");
     expect(list.length).toBe(2);
     expect(list[0].to_addresses).toEqual([ENG]);
+    expect(list[0].cc_addresses).toEqual(cc([ENG]));
     const { data: admins } = await admin.from("profiles").select("email").eq("role", "dict_admin").eq("active", true);
     expect(sorted(list[1].to_addresses)).toEqual(sorted((admins ?? []).map((a) => a.email.toLowerCase())));
-    expect(list[1].cc_addresses).toEqual([ENG]);
+    expect(list[1].cc_addresses).toEqual([ENG]); // admins are already in To
   });
 
   it("closure rejected → Provider NOC, CC engineer, with the reason", async () => {
     const { data: req } = await eng.from("closure_requests").select("id").eq("ticket_id", ticketId).eq("status", "pending").single();
     await eng.rpc("review_closure_request", { p_request_id: req!.id, p_approve: false, p_reason: "[test] still offline in NMS" });
     const m = await lastMail("closure_rejected");
-    expect([m.to_addresses, m.cc_addresses]).toEqual([[NOC], [ENG]]);
+    expect([m.to_addresses, m.cc_addresses]).toEqual([[NOC], cc([NOC], ENG)]);
     expect(m.body).toContain("[test] still offline in NMS");
   });
 
@@ -182,7 +190,7 @@ describe("SPEC Section 4: every email, with the right recipients (log mode)", ()
     const { data: req } = await alpha.rpc("submit_closure_request", closureAnswers(ticketId, new Date().toISOString(), files));
     await eng.rpc("review_closure_request", { p_request_id: req.id, p_approve: true });
     const m = await lastMail("closure_approved");
-    expect([m.to_addresses, m.cc_addresses]).toEqual([[NOC], [ENG]]);
+    expect([m.to_addresses, m.cc_addresses]).toEqual([[NOC], cc([NOC], ENG)]);
   });
 
   it("every email is also written to the ticket's event log", async () => {
@@ -228,7 +236,7 @@ describe("redirect mode delivers to the test address only", () => {
     expect(m.to_addresses).toEqual([REDIRECT_TO]);
     expect(m.cc_addresses).toEqual([]);
     expect(m.intended_to).toEqual([NOC]);
-    expect(m.intended_cc).toEqual([ENG]);
+    expect(m.intended_cc).toEqual(cc([NOC], ENG));
   });
 
   it("with the server switch on log, nothing is sent", async () => {
