@@ -1,0 +1,50 @@
+# Progress and handoff notes
+
+Read this after SPEC.md and CLAUDE.md. It says where the build stands so a new session does not
+need the old conversation.
+
+## Status (2026-11-30)
+
+| Phase | Status | Notes |
+|---|---|---|
+| 1 Tickets, statuses, timeline | ✅ done | |
+| 2 Login, roles, RLS, invites | ✅ done | email+password; one-time "set password" links (no email sent) |
+| 3 Closure request = incident report, uploads, exclusions, downtime rule | ✅ done | SPEC 2A / 3 / 3A |
+| 4 Monthly per-site service credits, reports (CSV/Excel), dashboard | ✅ done | |
+| 5 SLA levels, 15-min pg_cron scheduler, breach flag, settings | ✅ done | |
+| 6 Email module (log/redirect/live), email_log | ✅ done | real sending not yet tried (needs Gmail app password) |
+| 7 Admin: providers, contracts, sites, CSV import, user edit | ✅ built | Joshua testing the real masterlist import |
+| 8 Deploy (Vercel), production Supabase, DICT Google login, scheduled email send | ⏳ next | |
+| 9 Auto-open tickets from monitoring | later | |
+
+## Open items / decisions waiting
+- SLA levels were changed in Settings to L2 = 72 h, L3 = 360 h (defaults 24/48). Confirm these are the real contract values.
+- Second admin `freewifiro3.noc@dict.gov.ph`: Joshua adds it via Admin → Users.
+- Provider email fields hold one address each; Joshua may want several per level (comma-separated) → small change if asked.
+- Real masterlist CSV: if it has no unique site code per location, agree on one.
+- Supabase "leaked password protection" (Auth settings) recommended; may need a paid plan.
+- SPEC 9 items: preventive maintenance notice, exclusion proof types, DICT adding exclusions directly, bands per contract.
+
+## How things are built (short)
+- Next.js 16 (App Router, `cacheComponents` on: live-data pages export `instant = false`), Tailwind 4, Supabase.
+- `src/lib/supabase/server.ts` = per-user client (RLS applies). `admin.ts` = secret key, only for user admin + email sending.
+- All writes go through SECURITY DEFINER SQL functions that check the role (tickets, closures, exclusions, settings), or RLS policies (admin master data).
+- Migrations: `supabase/migrations/` (applied via the Supabase MCP; file name = version in `list_migrations`).
+- Downtime rules: `src/lib/tickets/downtime.ts` (ticket), `src/lib/reports/monthly.ts` (monthly per site) and SQL `public.site_month_downtime` (must stay identical: a live test compares them).
+- Scheduler: `private.run_sla_scheduler`, pg_cron every 15 min. Emails: trigger `private.queue_ticket_email` → `email_log`; sender `src/lib/email/*`.
+
+## Commands
+```powershell
+npm run dev            # app at http://localhost:3000
+npm test               # unit tests (64)
+npm run test:rls       # live tests against Supabase (74), needs .env.test.local
+npm run test-users:seed  # (re)creates TEST users incl. admin.test@example.com; passwords → .env.test.local
+npm run admin:bootstrap -- you@dict.gov.ph "Full Name"   # creates an admin, prints set-password link
+```
+
+## Gotchas learned
+- Never read `.env.local` / `.env.test.local` contents (secrets); append with shell heredocs only.
+- Live tests must read current SLA levels/settings (`loadSlaConfig`), never assume defaults.
+- If Next.js dev shows odd "is not a function" or broken `.next/dev/types`, stop the dev server and move `.next` aside, then restart.
+- Avoid regex-based file edits containing `|` (perl alternation garbled files twice); prefer the Edit tool or node scripts with exact strings.
+- Each live test run leaves closed TEST tickets (tickets cannot be deleted by design). TEST-R3-0010 is an open report fixture on purpose.
