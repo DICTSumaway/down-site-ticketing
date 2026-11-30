@@ -13,11 +13,12 @@ need the old conversation.
 | 4 Monthly per-site service credits, reports (CSV/Excel), dashboard | ✅ done | |
 | 5 SLA levels, 15-min pg_cron scheduler, breach flag, settings | ✅ done | |
 | 6 Email module (log/redirect/live), email_log | ✅ done | real sending not yet tried (needs Gmail app password) |
-| 7 Admin: providers, contracts, sites, CSV import, user edit | ✅ built | Joshua testing the real masterlist import |
-| 8 Deploy (Vercel), production Supabase, DICT Google login, scheduled email send | ⏳ next | |
+| 7 Admin: providers, contracts, sites, CSV import, user edit | ✅ done | |
+| 8 Deploy (Vercel), production Supabase, DICT Google login, scheduled email send | ✅ live | https://down-site-ticketing.vercel.app; remaining steps for Joshua in docs/GO-LIVE.md (Vault secret, Google OAuth, team accounts, masterlist) |
 | 9 Auto-open tickets from monitoring | later | |
 
 ## Open items / decisions waiting
+- Production: see the checklist at the end of `docs/GO-LIVE.md`. Prod DB `oslmmuydxhjzrgpdbmsu`; the Supabase CLI is linked to it (`npx supabase db push --linked` for new migrations); apply new migrations to the test project via MCP first and name the file with that version.
 - SLA levels were changed in Settings to L2 = 72 h, L3 = 360 h (defaults 24/48). Confirm these are the real contract values.
 - Second admin `freewifiro3.noc@dict.gov.ph`: Joshua adds it via Admin → Users.
 - Provider email fields hold one address each; Joshua may want several per level (comma-separated) → small change if asked.
