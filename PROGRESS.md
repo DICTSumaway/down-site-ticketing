@@ -17,6 +17,11 @@ need the old conversation.
 | 8 Deploy (Vercel), production Supabase, DICT Google login, scheduled email send | ✅ live | https://down-site-ticketing.vercel.app; remaining steps for Joshua in docs/GO-LIVE.md (Vault secret, Google OAuth, team accounts, masterlist) |
 | 9 Auto-open tickets from monitoring | later | |
 
+## After go-live (2026-11-30)
+- Done: minimal navy UI + logos; New ticket = province/provider filters, site list closes on pick, outage photos, review page; auto Incident Management Report PDF (template = Joshua's Google Doc) on opening and on provider closure, attached to emails (email waits for the PDF, max 15 min); approval blocked without PDF; PDF links on ticket page + dashboard; Dashboard shortcut to NMS Region III (NMS blocks embedding, no API).
+- NEXT (in order): 1) confirm Joshua pushed migration `20261130093239_fix_site_column_shift` to prod (first import put site type in province on all 835 sites), check provinces; 2) check providers' L1–L3 emails in prod; 3) create team/provider users; 4) test auto emails in redirect mode (docs/GO-LIVE.md "Switching email on").
+- Unconfirmed: PDF says "Network Monitoring", template says "Networking Monitoring".
+
 ## Open items / decisions waiting
 - Production: see the checklist at the end of `docs/GO-LIVE.md`. Prod DB `oslmmuydxhjzrgpdbmsu`; the Supabase CLI is linked to it (`npx supabase db push --linked` for new migrations); apply new migrations to the test project via MCP first and name the file with that version.
 - SLA levels were changed in Settings to L2 = 72 h, L3 = 360 h (defaults 24/48). Confirm these are the real contract values.
