@@ -101,6 +101,21 @@ export default async function DashboardPage() {
         ))}
       </div>
 
+      {user.role !== "provider" && (
+        <a
+          href="https://nms-v2-web-rgkvi7273a-as.a.run.app/ops/region/III"
+          target="_blank"
+          rel="noreferrer"
+          className="card flex flex-wrap items-center justify-between gap-2 no-underline hover:border-navy"
+        >
+          <span>
+            <b className="font-display text-ink">NMS live status · Region III</b>
+            <span className="block text-sm text-muted">Access points online / offline per project, from the DICT NMS.</span>
+          </span>
+          <span className="btn btn-outline">Open NMS ↗</span>
+        </a>
+      )}
+
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="card">
           <h2 className="card-title">Pending DICT verification</h2>
