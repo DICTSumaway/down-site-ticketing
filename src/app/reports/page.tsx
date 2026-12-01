@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { loadMonthlyReport, type GroupRow, type SiteRow } from "@/lib/reports/load";
 import { currentManilaMonth, monthKey, monthLabel, parseMonth } from "@/lib/reports/monthly";
+import { defaultPeriod } from "@/lib/reports/service-report";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { listProviders } from "@/lib/tickets/queries";
 import { formatDuration } from "@/lib/time";
@@ -75,6 +76,11 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const provinces = [...new Set(allRows.map((r) => r.province))].sort();
   const contracts = [...new Set(allRows.map((r) => r.contract_name))].sort();
   const t = report.totals;
+  // Word report period: the selected month (up to today for the current month).
+  const today = defaultPeriod();
+  const monthFirst = `${monthKey(month)}-01`;
+  const monthLast = `${monthKey(month)}-${String(new Date(Date.UTC(month.year, month.month, 0)).getUTCDate()).padStart(2, "0")}`;
+  const period = { from: monthFirst, to: monthLast < today.to ? monthLast : today.to < monthFirst ? monthLast : today.to };
 
   const qs = new URLSearchParams();
   qs.set("month", monthKey(month));
@@ -166,6 +172,38 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           </Link>
         </div>
       </form>
+
+      <section className="card">
+        <h2 className="card-title">Monthly Service &amp; Downtime Report (Word)</h2>
+        <div className="card-sub">
+          The DICT template: for each site in the contract, a Service Report page and a Downtime Report page. Pick any
+          date range; the numbers follow the same downtime rules as this page.
+        </div>
+        <form action="/reports/service-report" method="get" className="flex flex-wrap items-end gap-3">
+          <label className="field">
+            <span className="field-label">Contract</span>
+            <select name="contract" defaultValue={filters.contract ?? ""} className="input" required>
+              <option value="" disabled>
+                Choose a contract
+              </option>
+              {contracts.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span className="field-label">From</span>
+            <input type="date" name="from" defaultValue={period.from} className="input" required />
+          </label>
+          <label className="field">
+            <span className="field-label">To</span>
+            <input type="date" name="to" defaultValue={period.to} className="input" required />
+          </label>
+          <button className="btn btn-primary">⬇ Download Word</button>
+        </form>
+      </section>
 
       <div className="grid grid-cols-2 gap-3.5 md:grid-cols-5">
         {tiles.map((x) => (

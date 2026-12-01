@@ -158,11 +158,26 @@ export function computeSiteMonths(input: {
   now: Date | string;
   bands?: Band[];
 }): Map<string, SiteMonth> {
-  const { start, end } = monthRange(input.month);
+  return computeSiteWindow({ ...monthRange(input.month), ...input });
+}
+
+/**
+ * Same rules as computeSiteMonths, for any window [start, end) in UTC milliseconds
+ * (used by the date-range service report). Availability is measured against the whole window.
+ */
+export function computeSiteWindow(input: {
+  start: number;
+  end: number;
+  tickets: ReportTicket[];
+  exclusions: ReportExclusion[];
+  now: Date | string;
+  bands?: Band[];
+}): Map<string, SiteMonth> {
+  const { start, end } = input;
   const nowMs = new Date(input.now).getTime();
   const windowEnd = Math.min(end, nowMs); // never count the future
   const bands = input.bands ?? DEFAULT_BANDS;
-  const total = monthMinutes(input.month);
+  const total = (end - start) / MIN;
 
   const exByTicket = new Map<string, Iv[]>();
   for (const e of input.exclusions) {
