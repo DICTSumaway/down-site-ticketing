@@ -8,7 +8,7 @@ import { ISSUE_CATEGORY_LABELS, type IssueCategory } from "@/lib/tickets/rules";
 import { EXCLUSION_TYPE_LABELS, type ExclusionType } from "@/lib/tickets/types";
 import { formatManila } from "@/lib/time";
 import { loadBands } from "./load";
-import { buildServiceReportDocx, type ServiceDocSite } from "./service-docx";
+import { buildServiceReportDocx, type Photo, type ServiceDocSite } from "./service-docx";
 import { computeServiceReports, periodLabel, periodRange, type LogExclusion, type LogTicket, type Period } from "./service-report";
 
 type SiteRec = {
@@ -24,24 +24,31 @@ type SiteRec = {
 
 export async function buildContractServiceReport(
   supabase: SupabaseClient,
-  opts: { contract: string; period: Period; preparedBy: string; now?: Date },
+  /** Give a contract (all its sites) or a siteCode (that one site). Photos are used for a one-site report. */
+  opts: { contract?: string; siteCode?: string; period: Period; preparedBy: string; photos?: { box1: Photo[]; box2: Photo[] }; now?: Date },
 ): Promise<Buffer> {
   const { start, end } = periodRange(opts.period);
   const startIso = new Date(start).toISOString();
   const endIso = new Date(end).toISOString();
 
-  const { data: contract, error: cErr } = await supabase.from("contracts").select("id").eq("name", opts.contract).maybeSingle();
-  if (cErr) throw new Error(cErr.message);
-  if (!contract) throw new Error(`Contract not found: ${opts.contract}`);
-
-  const { data: siteData, error: sErr } = await supabase
+  let siteQuery = supabase
     .from("sites")
     .select("id, site_code, site_name, barangay, municipality, province, provider:providers ( name ), contract:contracts ( name, program )")
-    .eq("contract_id", contract.id)
     .eq("active", true)
     .order("site_code");
+  if (opts.siteCode) {
+    siteQuery = siteQuery.eq("site_code", opts.siteCode);
+  } else {
+    if (!opts.contract) throw new Error("Choose a contract or a site.");
+    const { data: contract, error: cErr } = await supabase.from("contracts").select("id").eq("name", opts.contract).maybeSingle();
+    if (cErr) throw new Error(cErr.message);
+    if (!contract) throw new Error(`Contract not found: ${opts.contract}`);
+    siteQuery = siteQuery.eq("contract_id", contract.id);
+  }
+  const { data: siteData, error: sErr } = await siteQuery;
   if (sErr) throw new Error(sErr.message);
   const sites = (siteData ?? []) as unknown as SiteRec[];
+  if (opts.siteCode && sites.length === 0) throw new Error(`Site not found: ${opts.siteCode}`);
   const siteIds = sites.map((s) => s.id);
 
   // Tickets of these sites whose downtime touches the period (same filter as the monthly report).
@@ -113,5 +120,6 @@ export async function buildContractServiceReport(
     preparedBy: opts.preparedBy,
     sites: docSites,
     formatTime: (iso) => formatManila(iso),
+    photos: opts.photos,
   });
 }

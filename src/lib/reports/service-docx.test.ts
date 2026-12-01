@@ -1,6 +1,7 @@
 import PizZip from "pizzip";
 import { describe, expect, it } from "vitest";
-import { buildServiceReportDocx } from "./service-docx";
+import { readFileSync } from "node:fs";
+import { buildServiceReportDocx, imageSize } from "./service-docx";
 
 const site = (name: string, logs = 0) => ({
   project: "PROWIN (other)", provider: "MDS", siteName: name, siteCode: `${name}-CODE`, location: `${name}, Tarlac`,
@@ -33,5 +34,36 @@ describe("buildServiceReportDocx (DICT template)", () => {
     expect(xml.match(/<w:sectPr/g)).toHaveLength(3); // 2 breaks + the document's own
     expect(xml).toContain("No Downtime");
     expect(xml).toContain("None.");
+  });
+});
+
+describe("Network Logs photos", () => {
+  const png = new Uint8Array(readFileSync("public/logos/dict-r3.png"));
+
+  it("reads image sizes from PNG and JPEG headers", () => {
+    expect(imageSize({ data: png, type: "png" })).toEqual({ w: 103, h: 144 });
+    // minimal JPEG: SOI, then SOF0 with height 100, width 200
+    const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x64, 0x00, 0xc8, 0x03]);
+    expect(imageSize({ data: jpg, type: "jpeg" })).toEqual({ w: 200, h: 100 });
+  });
+
+  it("puts photos in both boxes of a one-site report", async () => {
+    const buf = await buildServiceReportDocx({
+      periodLabel: "Nov 2026", preparedBy: "X", sites: [site("Alpha School")], formatTime: (s) => s,
+      photos: { box1: [{ data: png, type: "png" }, { data: png, type: "png" }], box2: [{ data: png, type: "png" }] },
+    });
+    const zip = new PizZip(buf);
+    const xml = zip.file("word/document.xml")!.asText();
+    expect(xml.match(/r:embed="rIdNetLog\d"/g)).toHaveLength(3);
+    expect(zip.file("word/media/network-log-3.png")).toBeTruthy();
+    expect(zip.file("word/_rels/document.xml.rels")!.asText()).toContain('Id="rIdNetLog3"');
+  });
+
+  it("ignores photos when the report has several sites", async () => {
+    const buf = await buildServiceReportDocx({
+      periodLabel: "Nov 2026", preparedBy: "X", sites: [site("A"), site("B")], formatTime: (s) => s,
+      photos: { box1: [{ data: png, type: "png" }], box2: [] },
+    });
+    expect(new PizZip(buf).file("word/document.xml")!.asText()).not.toContain("rIdNetLog");
   });
 });

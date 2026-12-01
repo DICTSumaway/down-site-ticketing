@@ -110,6 +110,21 @@ removeRowOf(86);
 setText(92, "{totalMinutes}");
 setText(95, "{availability}");
 setText(98, "{extension}");
+// Network Logs boxes: uploaded photos go in the first line of each box (raw XML, removed when no photo).
+for (const i of [40, 133]) {
+  if (textOf(paras[i]).trim() !== "" || xml.lastIndexOf("<w:tc>", paras[i].start) !== xml.lastIndexOf("<w:tc>", paras[i + 1].start)) {
+    throw new Error(`paragraph ${i} is not the empty first line of a Network Logs box`);
+  }
+}
+edits.push({ start: paras[40].start, end: paras[40].end, text: "<w:p><w:r><w:t>{@photos1}</w:t></w:r></w:p>" });
+edits.push({ start: paras[133].start, end: paras[133].end, text: "<w:p><w:r><w:t>{@photos2}</w:t></w:r></w:p>" });
+// The box's other empty lines only when there is no photo (so photos do not push the box onto a new page).
+const tagP = (t) => `<w:p><w:r><w:t>${t}</w:t></w:r></w:p>`;
+for (const [first, last, tag] of [[41, 51, "blank1"], [134, 137, "blank2"]]) {
+  if (xml.lastIndexOf("<w:tc>", paras[last].start) !== xml.lastIndexOf("<w:tc>", paras[first].start)) throw new Error(`${first}-${last} not in one cell`);
+  edits.push({ start: paras[first].start, end: paras[first].start, text: tagP(`{#${tag}}`) });
+  edits.push({ start: paras[last].end, end: paras[last].end, text: tagP(`{/${tag}}`) });
+}
 // Remarks box: the empty rows under the heading become one full-width cell holding the exemptions.
 {
   const rpr = runProps(paras[107]).replace(/<w:b(Cs)? w:val="[^"]*"\/>/g, "");

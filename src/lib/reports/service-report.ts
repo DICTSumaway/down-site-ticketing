@@ -156,3 +156,6 @@ export function computeServiceReports(input: {
   }
   return out;
 }
+
+/** Network Logs photos: at most this many per box (one-site reports). */
+export const MAX_PHOTOS_PER_BOX = 6;
