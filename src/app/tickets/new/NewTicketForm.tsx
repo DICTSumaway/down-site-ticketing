@@ -199,7 +199,7 @@ export function NewTicketForm({
             </table>
             <div className="mt-8 w-64">
               <div>Prepared by:</div>
-              <div className="mt-8 border-t border-ink pt-1 font-bold">{preparedBy}</div>
+              <div className="mt-8 border-t border-ink pt-1 font-bold">{engineerName || preparedBy}</div>
               <div>Provincial Engineer</div>
               <div>DICT REGION - III</div>
             </div>

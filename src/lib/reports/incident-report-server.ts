@@ -18,6 +18,7 @@ type TicketRow = {
   provider: { name: string };
   contract: { name: string; program: string } | null;
   opener: { full_name: string } | null;
+  assigned: { full_name: string } | null;
 };
 
 async function loadTicket(supabase: SupabaseClient, ticketId: string): Promise<TicketRow> {
@@ -28,7 +29,8 @@ async function loadTicket(supabase: SupabaseClient, ticketId: string): Promise<T
        site:sites ( site_code, site_name, barangay, municipality, province ),
        provider:providers ( name ),
        contract:contracts ( name, program ),
-       opener:profiles!tickets_opened_by_fkey ( full_name )`,
+       opener:profiles!tickets_opened_by_fkey ( full_name ),
+       assigned:profiles!tickets_assigned_engineer_id_fkey ( full_name )`,
     )
     .eq("id", ticketId)
     .single();
@@ -101,7 +103,7 @@ async function storeReport(
   return path;
 }
 
-/** DICT version, when a ticket is opened (signed by the person who opened it). */
+/** DICT version, when a ticket is opened (signed by the assigned engineer, else the person who opened it). */
 export async function createOpeningReport(supabase: SupabaseClient, ticketId: string): Promise<string> {
   const t = await loadTicket(supabase, ticketId);
   const { data: att } = await supabase
@@ -123,7 +125,8 @@ export async function createOpeningReport(supabase: SupabaseClient, ticketId: st
       status: "Open - site down, awaiting restoration by the service provider.",
     },
     photos: await loadPhotos(supabase, att ?? []),
-    signatories: [{ label: "Prepared by:", name: t.opener?.full_name ?? "", lines: ["Provincial Engineer", "DICT REGION - III"] }],
+    // Signed by the assigned engineer; the person who opened the ticket if none is assigned.
+    signatories: [{ label: "Prepared by:", name: t.assigned?.full_name ?? t.opener?.full_name ?? "", lines: ["Provincial Engineer", "DICT REGION - III"] }],
     logoPng: await loadLogo(),
   };
   return storeReport(supabase, ticketId, t.ticket_no, await buildIncidentReportPdf(input), "", "created", null);
