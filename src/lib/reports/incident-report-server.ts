@@ -58,7 +58,7 @@ async function loadPhotos(supabase: SupabaseClient, rows: { file_path: string; f
   return out;
 }
 
-export async function loadLogo(): Promise<Uint8Array | null> {
+async function loadLogo(): Promise<Uint8Array | null> {
   try {
     const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
     const res = await fetch(`${site}/logos/dict-r3.png`, { cache: "force-cache" });

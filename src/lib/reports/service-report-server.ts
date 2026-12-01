@@ -7,7 +7,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ISSUE_CATEGORY_LABELS, type IssueCategory } from "@/lib/tickets/rules";
 import { EXCLUSION_TYPE_LABELS, type ExclusionType } from "@/lib/tickets/types";
 import { formatManila } from "@/lib/time";
-import { loadLogo } from "./incident-report-server";
 import { loadBands } from "./load";
 import { buildServiceReportDocx, type ServiceDocSite } from "./service-docx";
 import { computeServiceReports, periodLabel, periodRange, type LogExclusion, type LogTicket, type Period } from "./service-report";
@@ -81,7 +80,7 @@ export async function buildContractServiceReport(
     exclusions = exclusions.concat((data ?? []).map((e) => ({ ...e, type: e.exclusion_type })));
   }
 
-  const [bands, logoPng] = await Promise.all([loadBands(supabase), loadLogo()]);
+  const bands = await loadBands(supabase);
   const computed = computeServiceReports({
     period: opts.period,
     siteIds,
@@ -113,7 +112,6 @@ export async function buildContractServiceReport(
     periodLabel: periodLabel(opts.period),
     preparedBy: opts.preparedBy,
     sites: docSites,
-    logoPng,
     formatTime: (iso) => formatManila(iso),
   });
 }
