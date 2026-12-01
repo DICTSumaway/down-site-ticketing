@@ -227,6 +227,21 @@ export default async function DashboardPage() {
         </a>
       )}
 
+      {user.role !== "provider" && (
+        <a
+          href="https://sites.google.com/dict.gov.ph/dictregion3fpiap/monitor"
+          target="_blank"
+          rel="noreferrer"
+          className="card flex flex-wrap items-center justify-between gap-2 no-underline hover:border-navy"
+        >
+          <span>
+            <b className="font-display text-ink">Free Wi-Fi R3 Monitor</b>
+            <span className="block text-sm text-muted">FPIAP monitoring page on the DICT Region 3 Google Site (sign in with your dict.gov.ph account).</span>
+          </span>
+          <span className="btn btn-outline">Open Monitor ↗</span>
+        </a>
+      )}
+
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="card">
           <h2 className="card-title">Pending DICT verification</h2>
